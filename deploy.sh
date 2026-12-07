@@ -28,8 +28,8 @@ REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}"
 CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/void-mango"
 TARGETS=(
-    mango scripts swayidle wallpapers
-    cava fastfetch fuzzel kitty mako mpv swaylock swaync waybar zathura
+    mango scripts rofi swayidle wallpapers
+    cava fastfetch kitty mako mpv swaylock swaync waybar zathura
 )
 
 # Arquivos soltos do $HOME versionados junto (fora de ~/.config).
@@ -42,9 +42,9 @@ HOME_FILES=(.bashrc)
 GENERATED=(
     mango/theme.toml
     mango/monitor.toml
+    rofi/colors.rasi
     waybar/colors-waybar.css
     swaync/colors-swaync.css
-    fuzzel/colors-fuzzel.ini
     kitty/colors-kitty.conf
     swaylock/config
     zathura/zathurarc

@@ -197,14 +197,14 @@ pick_output() {
     (( ${#outs[@]} > 1 )) || return 0
 
     local out
-    out=$(printf '%s\n' "${outs[@]}" | fuzzel --dmenu -p "Selecionar Monitor:")
+    out=$(printf '%s\n' "${outs[@]}" | rofi -dmenu -i -no-sort -only-match -p "Selecionar Monitor:")
     if [ -z "$out" ]; then exit 0; fi
     REC_OPTS="$REC_OPTS -o $out"
 }
 
 start_recording() {
     options="󰑊 Somente Som\n󰍬 Microfone e Som\n󰔊 Sem Som"
-    chosen=$(echo -e "$options" | fuzzel --dmenu -p "Selecionar Modo:")
+    chosen=$(echo -e "$options" | rofi -dmenu -i -no-sort -only-match -p "Selecionar Modo:")
     if [ -z "$chosen" ]; then exit 0; fi
 
     pick_output
@@ -232,7 +232,7 @@ start_recording() {
             ;;
         *"Microfone e Som"|*"Micro and Sound")
             # Filter for physical mics only
-            AUDIO_DEVICE=$(pactl list short sources | awk '{print $2}' | grep -viE '\.monitor$' | fuzzel --dmenu -p "Selecionar Microfone/Fonte:")
+            AUDIO_DEVICE=$(pactl list short sources | awk '{print $2}' | grep -viE '\.monitor$' | rofi -dmenu -i -no-sort -only-match -p "Selecionar Microfone/Fonte:")
             if [ -z "$AUDIO_DEVICE" ]; then exit 0; fi
 
             lock_pipewire_rate

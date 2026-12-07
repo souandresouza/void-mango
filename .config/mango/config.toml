@@ -133,7 +133,7 @@ scratchpad_width_ratio = 0.8
 scratchpad_height_ratio = 0.9
 border_px = 4
 
-# Autostart — launcher via fuzzel.
+# Autostart — launcher via rofi.
 exec_once = [
     "/usr/libexec/polkit-kde-authentication-agent-1",
     "~/.config/scripts/ssh-agent.sh",

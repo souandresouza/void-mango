@@ -39,4 +39,4 @@ layer_name = "selection"
 [[rule.layer_rule]]
 no_blur = 1
 no_animation = 1
-layer_name = "launcher"
+layer_name = "rofi"

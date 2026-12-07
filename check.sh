@@ -33,12 +33,12 @@ done
 if [[ "$CHECK_DEPS" -eq 1 ]]; then
     # Comandos exigidos pela sessão (devem estar no void_install_pkgs.txt).
     REQUIRED=(
-        mmsg waybar swaync fuzzel swaybg swayidle swaylock
+        mmsg waybar swaync rofi swaybg swayidle swaylock
         grim slurp wl-copy wl-paste cliphist jq wlr-randr rsync notify-send
         kitty wlsunset sddm
     )
     # Opcionais (úteis, mas não bloqueiam a sessão).
-    OPTIONAL=(wal magick tesseract flatpak)
+    OPTIONAL=(wal magick tesseract flatpak wtype)
 
     printf 'Dependências obrigatórias:\n'
     for cmd in "${REQUIRED[@]}"; do

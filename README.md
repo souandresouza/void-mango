@@ -78,7 +78,7 @@ void-mango/
 └── .config/
     ├── mango/              # Config do MangoWC (config/bind/env/rule + scripts)
     ├── scripts/            # Scripts compartilhados (lock, record, wallpaper, ...)
-    ├── waybar/ swaync/ fuzzel/ kitty/ swaylock/ swayidle/ zathura/ cava/ mpv/ ...
+    ├── waybar/ swaync/ rofi/ kitty/ swaylock/ swayidle/ zathura/ cava/ mpv/ ...
     └── wallpapers/         # Apenas default-dark.png é versionado
 ```
 
@@ -117,7 +117,7 @@ A fonte fica em `defaults/` e o `deploy.sh`:
 
 Gerados assim: `mango/theme.toml`, `mango/monitor.toml`,
 `waybar/colors-waybar.css`, `swaync/colors-swaync.css`,
-`fuzzel/colors-fuzzel.ini`, `kitty/colors-kitty.conf`, `swaylock/config`,
+`rofi/colors.rasi`, `kitty/colors-kitty.conf`, `swaylock/config`,
 `zathura/zathurarc` e `cava/themes/colors`.
 
 ## Monitores

@@ -59,7 +59,6 @@ font-awesome6
 font-fantasque-sans-ttf
 fontmanager
 fsarchiver
-fuzzel
 fzf
 galculator
 gammastep
@@ -184,6 +183,8 @@ qt6-multimedia
 qt6ct
 rclone
 ripgrep
+rofi
+rofi-emoji
 rsync
 rust
 s-nail

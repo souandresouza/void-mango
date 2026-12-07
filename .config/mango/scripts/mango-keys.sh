@@ -1,6 +1,6 @@
 #!/bin/sh
 
-# Lista os atalhos de teclado de ~/.config/mango/bind.toml para busca no fuzzel.
+# Lista os atalhos de teclado de ~/.config/mango/bind.toml para busca no rofi.
 awk '
     /^\[/ { inbind = ($0 ~ /^\[bind\./) }
     inbind && /^"/ {
@@ -11,4 +11,4 @@ awk '
         print line
     }
 ' "$HOME/.config/mango/bind.toml" |\
- fuzzel --dmenu --prompt " Buscar :>   " --match-mode=exact --no-sort --no-icons -l 30 -w 110 # for version >= 1.11.0-1
+ rofi -dmenu -i -no-sort -only-match -lines 30 -p " Buscar :> "
