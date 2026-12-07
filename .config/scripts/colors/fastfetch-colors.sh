@@ -18,8 +18,8 @@ cat > "$CONFIG_FILE" << 'EOF'
         "separator": "  "
     },
     "logo": {
-        "type": "file",
-        "source": "~/.config/fastfetch/ascii.txt",
+        "type": "builtin",
+        "source": "void",
         "padding": {
             "top": 0,
             "left": 1,
