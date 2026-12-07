@@ -117,7 +117,7 @@ A fonte fica em `defaults/` e o `deploy.sh`:
 
 Gerados assim: `mango/theme.toml`, `mango/monitor.toml`,
 `waybar/colors-waybar.css`, `swaync/colors-swaync.css`,
-`fuzzel/colors-fuzzel.ini`, `kitty/colors-kitty.conf`, `swaylock/config`,
+`fuzzel/colors.rasi`, `kitty/colors-kitty.conf`, `swaylock/config`,
 `zathura/zathurarc` e `cava/themes/colors`.
 
 ## Monitores
