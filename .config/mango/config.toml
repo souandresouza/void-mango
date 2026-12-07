@@ -100,7 +100,6 @@ cursor_size = 24
 cursor_hide_timeout = 1
 cursor_hide_on_keypress = 1
 drag_tile_to_tile = 1
-drag_tile_small = 1
 
 # Teclado
 repeat_rate = 25
@@ -151,17 +150,13 @@ exec_once = [
 
 # Sub-configs
 source = [
+    "./env.toml",
     "./monitor.toml",
     "./bind.toml",
     "./rule.toml",
     "./theme.toml",
 ]
 
-# XF86MonBrightness / XF86Audio: binds mantidos apenas em bind.toml
+# Variáveis de ambiente ficam em env.toml (sourced acima).
 
-[env]
-"XDG_CURRENT_DESKTOP" = "mango:wlroots"
-"MOZ_ENABLE_WAYLAND" = "1"
-"QT_QPA_PLATFORM" = "wayland"
-"SSH_AUTH_SOCK" = "/home/andre/.ssh/agent.sock"
-"ELECTRON_OZONE_PLATFORM_HINT" = "auto"
+# XF86MonBrightness / XF86Audio: binds mantidos apenas em bind.toml
