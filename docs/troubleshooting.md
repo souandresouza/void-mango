@@ -1,0 +1,101 @@
+# Solução de problemas
+
+Problemas comuns ao instalar/rodar o void-mango (Void Linux + MangoWC), e como
+resolver cada um. Antes de abrir issue, rode:
+
+```sh
+./check.sh --all
+mango -p -c ~/.config/mango/config.toml
+```
+
+## Instalação
+
+**`xbps-install` não encontra um pacote.**
+Confirme que o sistema está atualizado (`sudo xbps-install -Su`) e que os
+repositórios certos estão habilitados. Para pacotes 32-bit/Wine/Steam, ative o
+multilib:
+
+```sh
+sudo xbps-install -S void-repo-multilib void-repo-multilib-nonfree
+sudo xbps-install -S
+```
+
+**`setup-void.sh` avisa que um serviço não existe.**
+O pacote correspondente não está instalado. Instale o pacote e rode o setup de
+novo (é idempotente).
+
+**Serviço habilitado mas não sobe.**
+Confira o estado e o log:
+
+```sh
+sudo sv status /var/service/<nome>
+sudo sv status /var/service/<nome>/log   # se houver log
+```
+
+## Sessão e tela
+
+**Waybar/notificações não aparecem depois do primeiro deploy.**
+Recarregue a sessão: `mmsg dispatch reload_config`. Se persistir, confira se o
+`swaync`/`waybar` está vivo (`pgrep -a waybar`) e veja o log da sessão em
+`~/.local/share/sddm/wayland-session.log`.
+
+**Monitor errado, resolução errada ou tela desligada.**
+As regras de monitor **não** ficam no git: `~/.config/mango/monitor.toml` é
+gerado por máquina. Rode `~/.config/scripts/detect-monitors.sh --write` e
+aplique com `mmsg dispatch reload_config`.
+
+**Texto estranho ou com "quadradinhos".**
+O tema usa `FONT_FAMILY` (padrão `JetBrainsMono Nerd Font`) de
+`~/.local/state/cadrocspace/state/state.env`. Instale a fonte e reaplique o
+tema com `~/.config/scripts/run-scripts.sh`, ou troque a família no arquivo de
+estado.
+
+**Tema não mudou depois de trocar o wallpaper.**
+Os arquivos de cor são gerados, não versionados. Rode `./deploy.sh --generate`
+(ou `~/.config/scripts/run-scripts.sh`) para reaplicar a paleta a partir do
+wallpaper atual.
+
+## Áudio / PipeWire
+
+**Sem áudio.**
+O `audio-start.sh` sobe `pipewire`/`wireplumber`/`pipewire-pulse` na sessão
+(idempotente). Confira:
+
+```sh
+pgrep -a pipewire
+wpctl status
+pactl info
+```
+
+Se o socket PulseAudio não aparecer, confira também a integração de sessão
+(symlinks em `/etc/pipewire/pipewire.conf.d/`) — o `setup-void.sh` cria isso.
+
+## Reprodução
+
+**`mpv` fecha ao passar o mouse na janela.**
+É um segfault do `libvulkan_radeon` (RADV) no caminho Vulkan do `gpu-next`
+(mpv#18588). O repo já força `gpu-api=opengl` em `~/.config/mpv/mpv.conf`;
+rode `./deploy.sh` para restaurar a config se ela foi removida. Para confirmar
+a causa: `ls -lt ~/.local/state/*coredump* 2>/dev/null` ou `dmesg | tail`.
+
+## Navegador e compartilhamento
+
+**Seletor de tela não abre, ou a captura fica preta.**
+O seletor vem do `xdg-desktop-portal-gtk`; a captura, do
+`xdg-desktop-portal-wlr` (roteado por
+`/usr/share/xdg-desktop-portal/mango-portals.conf`). Confira se
+`pipewire`/`wireplumber` estão rodando e se os portais estão instalados.
+
+**Atalho do navegador não abre.**
+O `SUPER+B` chama `firefox`. Instale com `sudo xbps-install -S firefox` ou
+ajuste o bind em `~/.config/mango/bind.toml`.
+
+## Diagnóstico rápido
+
+```sh
+./check.sh --all                          # scripts e dependências
+mango -p -c ~/.config/mango/config.toml   # config do compositor (exit 0 = ok)
+mmsg get all-monitors                     # monitores vistos pelo compositor
+sudo sv status /var/service/*             # serviços runit
+xbps-query -l | wc -l                     # pacotes instalados
+```

@@ -1,0 +1,207 @@
+# void-mango
+
+Setup pessoal para **Void Linux (x86_64 / glibc / runit)** com o compositor Wayland
+**[MangoWC](https://github.com/DreamMaoMao/mangowc)** (mangowm), Waybar, SwayNC,
+Swaylock, Swayidle, Fuzzel, Kitty e os scripts de apoio do dia a dia.
+
+Este repositório une duas coisas num lugar só:
+
+- **instalação do sistema** — pacotes XBPS, serviços runit, grupos, PipeWire e
+  ajustes pós-instalação (`install.sh` / `setup-void.sh`);
+- **dotfiles do ambiente** — configs e scripts do MangoWC/Wayland (`.config/`,
+  `defaults/`, `deploy.sh`).
+
+> Use a ISO **glibc** do Void Linux (não musl). Wine, Steam, driver NVIDIA e
+> alguns apps fechados não funcionam bem em musl.
+
+## Captura
+
+![Mangowm com Waybar](screenshots/mango-waybar.png)
+
+## Instalação (máquina nova)
+
+Pré-requisito: Void Linux glibc instalado, usuário com `sudo` e internet.
+
+```sh
+# 1) Clonar
+git clone https://github.com/souandresouza/void-mango.git
+cd void-mango
+
+# 2) Instalar pacotes + configurar serviços/grupos/pipewire (pergunta antes de cada etapa)
+sudo sh install.sh
+
+# 3) Copiar as configs para ~/.config
+./deploy.sh
+./deploy.sh --generate   # opcional: gera as cores a partir do wallpaper
+```
+
+Ou em um passo (clona e roda o instalador):
+
+```sh
+sh -c "$(curl -fsSL https://raw.githubusercontent.com/souandresouza/void-mango/main/bootstrap.sh)"
+```
+
+Só clonar, sem rodar nada:
+
+```sh
+sh bootstrap.sh --clone-only
+```
+
+O instalador é **idempotente** e pergunta antes de cada mudança relevante
+(pacotes, seat manager/elogind, SDDM, multilib, mkinitcpio, autostart do
+PipeWire). Rode quantas vezes quiser.
+
+## O que o instalador configura
+
+- Instala os pacotes de `void_install_pkgs.txt` (lista XBPS).
+- Habilita serviços runit: `dbus`, **elogind**, `NetworkManager`, `bluetoothd`,
+  `cronie`, `tlp`, `zramen`, `iptables` e opcionalmente `sddm`.
+- Ajusta grupos do usuário (`wheel`, `audio`, `video`, `input`, `network`,
+  `storage`, etc.) e habilita `sudo` para `wheel` se necessário.
+- Configura PipeWire + WirePlumber + interface PulseAudio.
+- Opcionalmente habilita `multilib`/`multilib-nonfree` e troca `dracut` por
+  `mkinitcpio`.
+
+## Estrutura
+
+```
+void-mango/
+├── bootstrap.sh            # Clona/atualiza o repo e chama o instalador
+├── install.sh              # Copia arquivos de referência e roda setup-void.sh
+├── setup-void.sh           # Pós-instalação Void (runit, grupos, pipewire, ...)
+├── deploy.sh               # Copia dotfiles do repo para ~/.config / ~
+├── check.sh                # Valida scripts e dependências
+├── void_install_pkgs.txt   # Lista limpa de pacotes XBPS
+├── void_install_guide.md   # Guia detalhado de instalação/adaptação
+├── docs/                   # Troubleshooting
+├── defaults/               # Fonte versionada dos arquivos gerados de tema
+└── .config/
+    ├── mango/              # Config do MangoWC (config/bind/env/rule + scripts)
+    ├── scripts/            # Scripts compartilhados (lock, record, wallpaper, ...)
+    ├── waybar/ swaync/ fuzzel/ kitty/ swaylock/ swayidle/ zathura/ cava/ mpv/ ...
+    └── wallpapers/         # Apenas default-dark.png é versionado
+```
+
+`~/.config/mango/monitor.toml` e os arquivos de cor gerados **não** são
+versionados: são semeados pelo `deploy.sh` a partir de `defaults/` (veja abaixo).
+
+## Deploy e sincronização dos dotfiles
+
+O `deploy.sh` copia arquivos (sem symlinks). Sentido padrão: repo → `~/.config`.
+
+```sh
+./deploy.sh              # copia e faz backup do que for substituído
+./deploy.sh --dry-run    # mostra o que mudaria, sem alterar nada
+./deploy.sh --generate   # regenera as cores a partir do wallpaper atual
+./deploy.sh --prune      # remove em ~/.config arquivos que saíram do repo
+```
+
+Para capturar mudanças feitas direto em `~/.config`:
+
+```sh
+./deploy.sh --pull       # ~/.config -> repo (só default-dark.png nos wallpapers)
+git diff
+```
+
+Backups ficam em `~/.cache/void-mango/backups/<timestamp>/`.
+
+## Arquivos gerados de tema
+
+As cores mudam a cada wallpaper, então os arquivos gerados não são versionados.
+A fonte fica em `defaults/` e o `deploy.sh`:
+
+1. copia as configs do repo para `~/.config`;
+2. **semeia** de `defaults/` os arquivos gerados que faltarem;
+3. com `--generate`, roda `~/.config/scripts/run-scripts.sh` para renderizar a
+   paleta do wallpaper atual (usa `pywal`).
+
+Gerados assim: `mango/theme.toml`, `mango/monitor.toml`,
+`waybar/colors-waybar.css`, `swaync/colors-swaync.css`,
+`fuzzel/colors-fuzzel.ini`, `kitty/colors-kitty.conf`, `swaylock/config`,
+`zathura/zathurarc` e `cava/themes/colors`.
+
+## Monitores
+
+Regras de monitor são específicas da máquina e ficam em
+`~/.config/mango/monitor.toml` (fora do git). Para gerar a partir da sessão
+atual:
+
+```sh
+~/.config/scripts/detect-monitors.sh            # mostra as regras
+~/.config/scripts/detect-monitors.sh --write    # grava em monitor.toml
+mmsg dispatch reload_config
+```
+
+## Ajustes que você provavelmente precisa fazer
+
+- **Monitores** — regenere com `detect-monitors.sh --write` (veja acima).
+- **Teclado** — `xkb_rules_layout = "br"` em `.config/mango/config.toml`.
+- **Navegador** — `SUPER+B` abre o Firefox (`.config/mango/bind.toml`).
+- **Fontes** — tema usa `JetBrainsMono Nerd Font`. Troque `FONT_FAMILY`/`FONT_SIZE`
+  em `~/.local/state/cadrocspace/state/state.env` e rode `run-scripts.sh`.
+- **Bateria** — detectada automaticamente; para forçar: `CADROC_BATTERY_DIR`.
+- **wlsunset** — usa geoclue quando disponível; ajuste com `WLSUNSET_LAT`/`WLSUNSET_LON`.
+- **Pastas** — screenshots em `~/Imagens/Screenshots`, gravações em `~/Vídeos`.
+
+## Atalhos principais
+
+| Atalho | Ação |
+|:---|:---|
+| `SUPER+Return` | Kitty |
+| `SUPER+E` | Thunar |
+| `SUPER+B` | Firefox |
+| `SUPER+Space` | Fuzzel |
+| `SUPER+L` | Bloquear a tela |
+| `SUPER+R` | Recarregar config do MangoWC |
+| `SUPER+P` | Recarregar Waybar |
+| `SUPER+K` | Central de notificações |
+| `SUPER+A` | Ver atalhos |
+| `SUPER+H` | Trocar wallpaper |
+| `SUPER+V` | Histórico do clipboard |
+| `SUPER+SHIFT+G` | Gravar a tela |
+| `SUPER+M` | Menu de saída/suspensão |
+| `SUPER+Q` | Fechar janela |
+| `ALT+1..9` / `SUPER+1..9` | Ir/mover para tag |
+| `ALT+Tab` | Overview |
+| `Print` / `ALT+Print` / `CTRL+Print` | Screenshots |
+
+Lista completa em `.config/mango/bind.toml` (abra com `SUPER+A`).
+
+## Apps via Flatpak
+
+Alguns apps ficam melhor via Flatpak:
+
+```sh
+flatpak install -y flathub com.brave.Browser
+flatpak install -y flathub org.localsend.localsend_app
+flatpak install -y flathub dev.zed.Zed
+```
+
+## Validação
+
+```sh
+./check.sh               # sintaxe dos scripts
+./check.sh --shellcheck  # + shellcheck (se instalado)
+./check.sh --deps        # confere comandos da sessão
+./check.sh --all         # tudo
+mango -p -c ~/.config/mango/config.toml
+```
+
+## Notas (Void / runit)
+
+- Serviços: `ln -s /etc/sv/<nome> /var/service/` (sem systemd). Energia/sessão via `loginctl` (elogind).
+- PipeWire: habilitado por symlinks em `/etc/pipewire/pipewire.conf.d/` (WirePlumber + PulseAudio).
+- O pacote da barra é `Waybar` (W maiúsculo); o binário é `waybar`.
+- Para apps fora dos repos: use `xbps-src`, Flatpak ou binário manual.
+
+## Notas
+
+- **Wallpaper padrão**: só `~/.config/wallpapers/default-dark.png` é versionado.
+- **Sem systemd**: o setup usa runit (`sv`, `/var/service/`). Comandos de
+  energia na UI usam `loginctl` (elogind).
+- **Teclado virtual**: `wvkbd` (`SUPER+SHIFT+O`); para tecla `ç` dedicada, rode
+  `.config/scripts/wvkbd/build-ptbr.sh`.
+
+## Licença
+
+MIT. Veja [LICENSE](LICENSE).

@@ -1,0 +1,42 @@
+# Regras de janela — adaptado de cadrocspace/.config/mango/rule.toml
+# Sintaxe do mango 0.19.7: window_rule, app_id e is_floating.
+# Sem regras de monitor específicas (eDP-1/HDMI-A-1) nem apps ausentes.
+
+[[rule.window_rule]]
+force_fake_maximize = 1
+app_id = "org.telegram.desktop"
+
+[[rule.window_rule]]
+is_floating = 1
+title = "^Satty"
+
+[[rule.window_rule]]
+is_floating = 1
+app_id = "blueman-manager"
+
+[[rule.window_rule]]
+is_floating = 1
+app_id = "localsend"
+
+[[rule.window_rule]]
+is_floating = 1
+app_id = "nmtui"
+
+[[rule.window_rule]]
+is_floating = 1
+app_id = "pavucontrol"
+
+# [[rule.window_rule]]
+# is_floating = 1
+# app_id = "thunar"
+
+# layer rules (mango 0.19.7)
+[[rule.layer_rule]]
+no_blur = 1
+no_animation = 1
+layer_name = "selection"
+
+[[rule.layer_rule]]
+no_blur = 1
+no_animation = 1
+layer_name = "launcher"
