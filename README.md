@@ -124,11 +124,12 @@ Gerados assim: `mango/theme.toml`, `mango/monitor.toml`,
 
 O tema do Telegram é gerado a partir da mesma paleta do pywal por
 `~/.config/scripts/colors/wal-telegram`, uma implementação própria (em Python)
-do [wal-telegram](https://github.com/guillaumeboehm/wal-telegram). Ela roda
-automaticamente no `run-scripts.sh` quando o Telegram está instalado e **não
-depende do comando `zip`** (empacota o `.tdesktop-theme` com o `zipfile` do
-Python). As definições de cores do tema ficam em
-`~/.config/scripts/colors/colors.wt-constants`, herdadas do projeto original.
+do [wal-telegram](https://github.com/guillaumeboehm/wal-telegram). O
+`random-wallpaper.sh` chama o `run-scripts.sh` a cada troca de wallpaper, e este
+regenera o `.tdesktop-theme` junto com os demais temas — **não depende do
+comando `zip`** (empacota com o `zipfile` do Python). As definições de cores do
+tema ficam em `~/.config/scripts/colors/colors.wt-constants`, herdadas do
+projeto original.
 
 ```sh
 wal-telegram                  # paleta do pywal + wallpaper atual

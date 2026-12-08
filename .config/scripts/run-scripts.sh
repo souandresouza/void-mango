@@ -61,7 +61,7 @@ run_color() {
     "$script" || echo "run-scripts: aviso: ${name}-colors.sh falhou" >&2
 }
 
-apps=(cava cadroc sddm fastfetch kitty mango rofi swaylock waybar zathura)
+apps=(cava cadroc sddm fastfetch kitty mango rofi swaylock waybar zathura telegram)
 
 # Alguns renderizadores aproveitam o wallpaper atual (ex.: sddm-colors.sh
 # sugere o fundo da tela de login).
@@ -77,9 +77,6 @@ if [[ -f "$HOME/.config/qBittorrent/themes/pywal/stylesheet.qss.tpl" ]]; then
 fi
 if command -v makoctl >/dev/null 2>&1; then
     run_color mako
-fi
-if command -v Telegram >/dev/null 2>&1 || [[ -d "$HOME/.local/share/TelegramDesktop" ]]; then
-    run_color telegram
 fi
 
 echo "run-scripts: concluído"
