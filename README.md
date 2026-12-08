@@ -2,7 +2,7 @@
 
 Setup pessoal para **Void Linux (x86_64 / glibc / runit)** com o compositor Wayland
 **[MangoWC](https://github.com/DreamMaoMao/mangowc)** (mangowm), Waybar, SwayNC,
-Swaylock, Swayidle, Fuzzel, Kitty e os scripts de apoio do dia a dia.
+Swaylock, Swayidle, Rofi, Kitty e os scripts de apoio do dia a dia.
 
 Este repositório une duas coisas num lugar só:
 
@@ -150,7 +150,7 @@ mmsg dispatch reload_config
 | `SUPER+Return` | Kitty |
 | `SUPER+E` | Thunar |
 | `SUPER+B` | Firefox |
-| `SUPER+Space` | Fuzzel |
+| `SUPER+Space` | Rofi (launcher) |
 | `SUPER+L` | Bloquear a tela |
 | `SUPER+R` | Recarregar config do MangoWC |
 | `SUPER+P` | Recarregar Waybar |
