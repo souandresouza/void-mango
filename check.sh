@@ -38,7 +38,7 @@ if [[ "$CHECK_DEPS" -eq 1 ]]; then
         kitty wlsunset sddm
     )
     # Opcionais (úteis, mas não bloqueiam a sessão).
-    OPTIONAL=(wal magick tesseract flatpak wtype)
+    OPTIONAL=(wal magick tesseract wtype)
 
     printf 'Dependências obrigatórias:\n'
     for cmd in "${REQUIRED[@]}"; do

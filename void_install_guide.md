@@ -97,12 +97,14 @@ Este setup usa **`elogind`** como padrão (recomendado para desktop Wayland):
 
 O `setup-void.sh` habilita `dbus` + `elogind`.
 
-## 7) Apps via Flatpak (quando não há no repo)
+## 7) Apps via Flatpak (opcional, quando não há no repo)
+
+O Flatpak não é instalado por padrão. Para usar:
 
 ```sh
+sudo xbps-install -S flatpak
 flatpak install -y flathub com.brave.Browser
 flatpak install -y flathub org.localsend.localsend_app
-flatpak install -y flathub dev.zed.Zed
 ```
 
 ## 8) Dotfiles (MangoWC)
