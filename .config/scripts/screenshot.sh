@@ -14,6 +14,10 @@ DIR="$BASE_DIR/$DATE"
 # /usr/share/tessdata.
 TESSDATA_USER="$HOME/.local/share/tesseract/tessdata"
 
+# No Void o binário do Tesseract é `tesseract-ocr` (o pacote `tesseract` é um
+# jogo). Prefere o nome do Void e cai para `tesseract` em outras distros.
+TESSERACT_BIN="$(command -v tesseract-ocr || command -v tesseract || true)"
+
 # ========= DETECT COMPOSITOR =========
 detect_compositor() {
   if command -v mango >/dev/null 2>&1; then
@@ -113,7 +117,7 @@ ocr_langs() {
   local lang available_lang
   local -a available=() chosen=()
 
-  mapfile -t available < <(tesseract --list-langs --tessdata-dir "$dir" 2>/dev/null | tail -n +2)
+  mapfile -t available < <("$TESSERACT_BIN" --list-langs --tessdata-dir "$dir" 2>/dev/null | tail -n +2)
   for lang in por eng; do
     for available_lang in "${available[@]}"; do
       if [[ "$available_lang" == "$lang" ]]; then
@@ -189,8 +193,8 @@ case "${1:-}" in
     GEOM=$(slurp) || exit 0
     [[ -n "$GEOM" ]] || exit 0
 
-    command -v tesseract >/dev/null || {
-      notify_error "OCR" "tesseract não encontrado (instale tesseract)"
+    [[ -n "$TESSERACT_BIN" ]] || {
+      notify_error "OCR" "tesseract-ocr não encontrado (instale tesseract-ocr)"
       exit 1
     }
 
@@ -207,7 +211,7 @@ case "${1:-}" in
       fi
     fi
 
-    RESULT=$(grim -g "$GEOM" - | tesseract stdin stdout \
+    RESULT=$(grim -g "$GEOM" - | "$TESSERACT_BIN" stdin stdout \
       --oem 1 --psm 6 -l "$LANGS" "${TESSDATA_ARGS[@]}" \
       -c preserve_interword_spaces=1 2>/dev/null) || true
 

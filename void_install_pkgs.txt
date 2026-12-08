@@ -23,7 +23,6 @@ cmake
 cpupower
 cronie
 dbus
-dconf
 dejavu-fonts-ttf
 device-mapper
 diffutils
@@ -165,7 +164,7 @@ swayidle
 swaylock
 sysfsutils
 telegram-desktop
-tesseract
+tesseract-ocr
 tesseract-ocr-eng
 tesseract-ocr-por
 texinfo
