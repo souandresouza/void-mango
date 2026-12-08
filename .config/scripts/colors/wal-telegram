@@ -1,0 +1,576 @@
+#!/usr/bin/env python3
+"""wal-telegram — temas do Telegram Desktop a partir da paleta do pywal.
+
+Versão própria do wal-telegram (https://github.com/guillaumeboehm/wal-telegram),
+pensada para Wayland/MangoWC:
+
+  * lê a paleta do pywal (colors.json/colors.sh/colors) ou de um arquivo sh;
+  * descobre a largura da tela via mmsg, wlr-randr ou xrandr;
+  * gera o fundo com ImageMagick (cor sólida, imagem do wallpaper ou --background);
+  * empacota o .tdesktop-theme com o zipfile do Python (não precisa do comando zip).
+
+Uso:
+  wal-telegram [--wal | --palette ARQUIVO] [--tiled]
+               [--background IMAGEM] [--destination DIR]
+               [--gaussian-blur [RxS]] [--restart] [-v]
+
+Importe o arquivo gerado em Telegram → Configurações → Configurações de chat →
+Escolher do arquivo (~/.cache/wal-telegram/wal.tdesktop-theme).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import zipfile
+from pathlib import Path
+
+APP = "wal-telegram"
+HOME = Path.home()
+XDG_CACHE = Path(os.environ.get("XDG_CACHE_HOME") or HOME / ".cache")
+WAL_DIR = XDG_CACHE / "wal"
+DEFAULT_DEST = XDG_CACHE / "wal-telegram"
+SCRIPT_DIR = Path(__file__).resolve().parent
+CONSTANTS_FILE = SCRIPT_DIR / "colors.wt-constants"
+
+DIVISIONS = range(10, 100, 10)
+ALPHAS = tuple(f"{value:02x}" for value in range(0, 256, 17))
+HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+ASSIGN_RE = re.compile(
+    r"^\s*(?:export\s+)?(color(?:1[0-5]|[0-9]))\s*=\s*[\"']?(#[0-9a-fA-F]{6})[\"']?",
+    re.MULTILINE,
+)
+BLUR_RE = re.compile(r"^\d+(?:\.\d+)?x\d+(?:\.\d+)?$")
+
+
+def log(message: str) -> None:
+    print(f"{APP}: {message}")
+
+
+def warn(message: str) -> None:
+    print(f"{APP}: aviso: {message}", file=sys.stderr)
+
+
+def die(message: str, code: int = 1) -> "NoReturn":  # type: ignore[name-defined]
+    print(f"{APP}: erro: {message}", file=sys.stderr)
+    raise SystemExit(code)
+
+
+# ---------------------------------------------------------------------------
+# Paleta
+# ---------------------------------------------------------------------------
+
+
+def colors_from_mapping(mapping: dict) -> dict[str, str]:
+    colors: dict[str, str] = {}
+    for key, value in mapping.items():
+        match = re.fullmatch(r"color(\d{1,2})", str(key))
+        if match and HEX_RE.match(str(value).strip()):
+            colors[f"color{int(match.group(1))}"] = str(value).strip().lower()
+    return colors
+
+
+def read_palette(path: Path) -> dict[str, str]:
+    """Lê color0..color15 de um .json ou de um arquivo sh/chave=valor."""
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError as error:
+        die(f"não consegui ler '{path}': {error}")
+
+    stripped = text.lstrip()
+    if path.suffix.lower() == ".json" or stripped.startswith("{"):
+        try:
+            data = json.loads(text)
+        except json.JSONDecodeError as error:
+            die(f"'{path}' não é um JSON válido: {error}")
+        if not isinstance(data, dict):
+            die(f"'{path}' não contém um objeto de cores")
+        nested = data.get("colors")
+        colors = colors_from_mapping(nested if isinstance(nested, dict) else data)
+        if colors:
+            return colors
+
+    colors = {name: value.lower() for name, value in ASSIGN_RE.findall(text)}
+    if colors:
+        return colors
+
+    # Formato do arquivo ~/.cache/wal/colors: um hex por linha.
+    lines = [
+        line.strip().lower()
+        for line in text.splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    ]
+    hex_lines = [line for line in lines if HEX_RE.match(line)]
+    if len(hex_lines) >= 16:
+        return {f"color{index}": value for index, value in enumerate(hex_lines[:16])}
+
+    die(f"nenhuma cor color0..color15 encontrada em '{path}'")
+
+
+def load_wal_palette() -> dict[str, str]:
+    if not WAL_DIR.is_dir():
+        die("o pywal ainda não foi executado (rode 'wal -i <imagem>' antes)")
+
+    errors: list[str] = []
+    for name in ("colors.json", "colors.sh", "colors"):
+        candidate = WAL_DIR / name
+        if not candidate.is_file():
+            continue
+        try:
+            colors = read_palette(candidate)
+        except SystemExit as error:  # read_palette já explicou o problema
+            errors.append(f"{name}: status {error.code}")
+            continue
+        if colors:
+            return colors
+
+    detail = f" ({'; '.join(errors)})" if errors else ""
+    die(f"sem paleta em {WAL_DIR}{detail}")
+
+
+def complete_palette(colors: dict[str, str]) -> dict[str, str]:
+    """Valida as 8 cores básicas e completa color8..color15 a partir de 0..7."""
+    missing = [f"color{index}" for index in range(8) if f"color{index}" not in colors]
+    if missing:
+        die(f"paleta incompleta, faltam: {', '.join(missing)}")
+
+    completed = {f"color{index}": colors[f"color{index}"] for index in range(8)}
+    for index in range(8, 16):
+        completed[f"color{index}"] = colors.get(
+            f"color{index}", completed[f"color{index - 8}"]
+        )
+    return completed
+
+
+# ---------------------------------------------------------------------------
+# Tema
+# ---------------------------------------------------------------------------
+
+
+def shade(color: str, percent: int, lighter: bool) -> str:
+    rgb = [int(color[index : index + 2], 16) for index in (1, 3, 5)]
+
+    def adjust(channel: int) -> int:
+        delta = channel * percent // 100
+        return min(255, channel + delta) if lighter else max(0, channel - delta)
+
+    return "#" + "".join(f"{adjust(channel):02x}" for channel in rgb)
+
+
+def build_theme(colors: dict[str, str]) -> str:
+    if not CONSTANTS_FILE.is_file():
+        die(f"arquivo de constantes não encontrado: {CONSTANTS_FILE}")
+
+    lines = [
+        "// Gerado por wal-telegram a partir da paleta atual.",
+        "// Cores base e variantes (claras/escuras e com alfa).",
+        "",
+    ]
+    for index in range(16):
+        base = colors[f"color{index}"]
+        lines.append(f"color{index}: {base};")
+        lines.append("// Variantes mais claras e mais escuras.")
+        for division in DIVISIONS:
+            lines.append(f"colorLighter{index}_{division}: {shade(base, division, True)};")
+            lines.append(f"colorDarker{index}_{division}: {shade(base, division, False)};")
+        lines.append("// Variantes com alfa.")
+        for alpha in ALPHAS:
+            lines.append(f"colorAlpha{index}_{alpha}: {base}{alpha};")
+        lines.append("")
+
+    constants = CONSTANTS_FILE.read_text(encoding="utf-8", errors="replace")
+    return "\n".join(lines) + "\n" + constants
+
+
+def verify_theme(theme: str) -> list[tuple[str, str]]:
+    """Confere se toda variável referenciada pelo tema foi definida."""
+    keys = set(re.findall(r"^\s*([A-Za-z][A-Za-z0-9_]*)\s*:", theme, re.MULTILINE))
+    undefined: list[tuple[str, str]] = []
+
+    for raw_line in theme.splitlines():
+        line = raw_line.split("//", 1)[0].strip()
+        match = re.match(r"^([A-Za-z][A-Za-z0-9_]*)\s*:\s*([^;]+);", line)
+        if not match:
+            continue
+        key, value = match.group(1), match.group(2).strip()
+        if value.startswith("#"):
+            continue
+        for token in re.split(r"[\s,]+", value):
+            if token and token not in keys:
+                undefined.append((key, token))
+    return undefined
+
+
+# ---------------------------------------------------------------------------
+# Imagem / tela
+# ---------------------------------------------------------------------------
+
+
+def find_magick() -> str:
+    for candidate in ("magick", "convert"):
+        executable = shutil.which(candidate)
+        if executable:
+            return executable
+    die("ImageMagick não encontrado (instale o pacote 'ImageMagick')")
+
+
+def screen_width() -> int:
+    override = os.environ.get("WAL_TELEGRAM_WIDTH")
+    if override and override.isdigit():
+        return int(override)
+
+    mmsg = shutil.which("mmsg")
+    if mmsg:
+        try:
+            data = json.loads(
+                subprocess.check_output(
+                    [mmsg, "get", "all-monitors"],
+                    text=True,
+                    stderr=subprocess.DEVNULL,
+                )
+            )
+            monitors = data.get("monitors", data) if isinstance(data, dict) else data
+            widths = [
+                int(monitor["width"])
+                for monitor in monitors
+                if isinstance(monitor, dict)
+                and monitor.get("active", True)
+                and "width" in monitor
+            ]
+            if widths:
+                return max(widths)
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+
+    wlr_randr = shutil.which("wlr-randr")
+    if wlr_randr:
+        try:
+            data = json.loads(
+                subprocess.check_output(
+                    [wlr_randr, "--json"], text=True, stderr=subprocess.DEVNULL
+                )
+            )
+            widths = []
+            for output in data if isinstance(data, list) else []:
+                if not isinstance(output, dict) or not output.get("enabled"):
+                    continue
+                for mode in output.get("modes", []):
+                    if isinstance(mode, dict) and mode.get("current") and "width" in mode:
+                        widths.append(int(mode["width"]))
+            if widths:
+                return max(widths)
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+
+    xrandr = shutil.which("xrandr")
+    if xrandr:
+        try:
+            output = subprocess.check_output(
+                [xrandr], text=True, stderr=subprocess.DEVNULL
+            )
+            widths = [
+                int(match) for match in re.findall(r"connected.*?(\d+)x\d+", output)
+            ]
+            if widths:
+                return max(widths)
+        except (OSError, ValueError):
+            pass
+
+    return 1920
+
+
+def wal_wallpaper() -> Path | None:
+    candidates: list[Path] = []
+
+    colors_json = WAL_DIR / "colors.json"
+    if colors_json.is_file():
+        try:
+            wallpaper = json.loads(colors_json.read_text(errors="replace")).get("wallpaper")
+            if wallpaper:
+                candidates.append(Path(wallpaper).expanduser())
+        except (OSError, ValueError, AttributeError):
+            pass
+
+    wal_file = WAL_DIR / "wal"
+    if wal_file.is_file():
+        wallpaper = wal_file.read_text(errors="replace").strip()
+        if wallpaper:
+            candidates.append(Path(wallpaper).expanduser())
+
+    candidates.extend(
+        [
+            XDG_CACHE / "current_wallpaper.png",
+            XDG_CACHE / "current_wallpaper.jpg",
+            XDG_CACHE / "current_wallpaper.jpeg",
+        ]
+    )
+
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def make_tiled(magick: str, color: str, output: Path) -> None:
+    subprocess.run(
+        [magick, "-size", "256x256", f"xc:{color}", str(output)],
+        check=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+    )
+
+
+def make_background(
+    magick: str,
+    source: Path,
+    color: str,
+    blur: str | None,
+    output: Path,
+) -> None:
+    width = screen_width()
+    command = [
+        magick,
+        str(source),
+        "-auto-orient",
+        "-strip",
+        "-background",
+        color,
+        "-alpha",
+        "remove",
+        "-alpha",
+        "off",
+    ]
+    if blur:
+        command += ["-blur", blur]
+    # Só reduz; ampliar wallpaper pequeno não melhora a nitidez.
+    command += ["-resize", f"{width}x>"]
+
+    quality = 92
+    while True:
+        result = subprocess.run(
+            command + ["-quality", str(quality), str(output)],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        if result.returncode != 0:
+            die(f"ImageMagick falhou ao processar '{source}':\n{result.stderr.strip()}")
+        if output.stat().st_size < 1_000_000 or quality <= 50:
+            return
+        quality -= 5
+
+
+def prepare_background(args: argparse.Namespace, color: str, workdir: Path) -> Path:
+    magick = find_magick()
+    output = workdir / "background.jpg"
+
+    if args.tiled:
+        make_tiled(magick, color, output)
+        return output
+
+    if args.background:
+        source = Path(args.background).expanduser()
+        if not source.is_file():
+            die(f"imagem de fundo não encontrada: {source}")
+    else:
+        source = wal_wallpaper()
+        if source is None:
+            warn("wallpaper atual não encontrado; usando fundo de cor sólida")
+            make_tiled(magick, color, output)
+            return output
+
+    make_background(magick, source, color, args.gaussian_blur, output)
+    return output
+
+
+# ---------------------------------------------------------------------------
+# Empacotamento / aplicação
+# ---------------------------------------------------------------------------
+
+
+def write_theme(destination: Path, name: str, theme: str, background: Path) -> Path:
+    destination.mkdir(parents=True, exist_ok=True)
+    archive = destination / f"{name}.tdesktop-theme"
+
+    with tempfile.TemporaryDirectory(prefix=f"{APP}-") as temporary:
+        theme_file = Path(temporary) / "colors.tdesktop-theme"
+        theme_file.write_text(theme, encoding="utf-8")
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as bundle:
+            bundle.write(theme_file, "colors.tdesktop-theme")
+            bundle.write(background, "background.jpg")
+
+    return archive
+
+
+def restart_telegram() -> None:
+    executable = shutil.which("Telegram") or shutil.which("telegram-desktop")
+    if not executable:
+        warn("Telegram não encontrado no PATH; não vou reiniciá-lo")
+        return
+
+    subprocess.run(
+        ["pkill", "-x", Path(executable).name],
+        check=False,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:
+        running = subprocess.run(
+            ["pgrep", "-x", Path(executable).name],
+            check=False,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        if running.returncode != 0:
+            break
+        time.sleep(0.1)
+
+    subprocess.Popen(
+        [executable],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        stdin=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+
+
+# ---------------------------------------------------------------------------
+# CLI
+# ---------------------------------------------------------------------------
+
+
+def parse_args(argv: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        prog=APP,
+        description="Gera temas do Telegram Desktop a partir do pywal ou de uma paleta.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=(
+            "Importe o tema em Telegram → Configurações → Configurações de chat →\n"
+            "Escolher do arquivo (ou clique duas vezes no .tdesktop-theme)."
+        ),
+    )
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument(
+        "-w",
+        "--wal",
+        action="store_true",
+        help="usa a paleta do pywal (padrão)",
+    )
+    source.add_argument(
+        "-p",
+        "--palette",
+        metavar="ARQUIVO",
+        help="usa as cores color0..color15 de um arquivo .sh ou .json",
+    )
+    parser.add_argument(
+        "-t",
+        "--tiled",
+        action="store_true",
+        help="fundo de cor sólida (color0) em vez de imagem",
+    )
+    parser.add_argument(
+        "-b",
+        "--background",
+        metavar="IMAGEM",
+        help="usa uma imagem específica como fundo",
+    )
+    parser.add_argument(
+        "-d",
+        "--destination",
+        metavar="DIR",
+        help=f"pasta de saída (padrão: {DEFAULT_DEST})",
+    )
+    parser.add_argument(
+        "-g",
+        "--gaussian-blur",
+        nargs="?",
+        const="0x16",
+        metavar="RxS",
+        help="aplica desfoque gaussiano ao fundo (padrão de -g: 0x16)",
+    )
+    parser.add_argument(
+        "-r",
+        "--restart",
+        action="store_true",
+        help="reinicia o Telegram depois de gerar o tema",
+    )
+    parser.add_argument(
+        "-v",
+        "--verbose",
+        action="store_true",
+        help="mostra detalhes da geração",
+    )
+    parser.add_argument(
+        "--version",
+        action="version",
+        version=f"{APP} 1.0",
+    )
+    args = parser.parse_args(argv)
+
+    if args.gaussian_blur and not BLUR_RE.match(args.gaussian_blur):
+        parser.error(
+            "desfoque inválido; use RADIUSxSIGMA, por exemplo 0x16 "
+            "(veja https://legacy.imagemagick.org/Usage/blur/#blur_args)"
+        )
+    if args.tiled and args.background:
+        warn("--background é ignorado quando --tiled é usado")
+    return args
+
+
+def main(argv: list[str]) -> int:
+    args = parse_args(argv)
+
+    if args.palette:
+        palette_path = Path(args.palette).expanduser()
+        if not palette_path.is_file():
+            die(f"arquivo de paleta não encontrado: {palette_path}")
+        colors = read_palette(palette_path)
+        mode = "palette"
+    else:
+        colors = load_wal_palette()
+        mode = "wal"
+
+    colors = complete_palette(colors)
+    theme = build_theme(colors)
+
+    undefined = verify_theme(theme)
+    for key, token in undefined:
+        warn(f"variável '{token}' usada por '{key}' não foi definida")
+
+    destination = (
+        Path(args.destination).expanduser() if args.destination else DEFAULT_DEST
+    )
+
+    with tempfile.TemporaryDirectory(prefix=f"{APP}-") as temporary:
+        background = prepare_background(args, colors["color0"], Path(temporary))
+        if args.verbose:
+            log(f"fundo: {background.name} ({background.stat().st_size} bytes)")
+            log(f"largura de tela detectada: {screen_width()}px")
+        archive = write_theme(destination, mode, theme, background)
+
+    size = archive.stat().st_size
+    log(f"tema gerado: {archive} ({size} bytes)")
+    log(
+        "importe em Telegram → Configurações → Configurações de chat → "
+        "Escolher do arquivo"
+    )
+
+    if args.restart:
+        restart_telegram()
+
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main(sys.argv[1:]))
+    except BrokenPipeError:
+        raise SystemExit(0)

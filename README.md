@@ -120,6 +120,35 @@ Gerados assim: `mango/theme.toml`, `mango/monitor.toml`,
 `rofi/colors.rasi`, `kitty/colors-kitty.conf`, `swaylock/config`,
 `zathura/zathurarc` e `cava/themes/colors`.
 
+## Tema do Telegram
+
+O tema do Telegram é gerado a partir da mesma paleta do pywal por
+`~/.config/scripts/colors/wal-telegram`, uma implementação própria (em Python)
+do [wal-telegram](https://github.com/guillaumeboehm/wal-telegram). Ela roda
+automaticamente no `run-scripts.sh` quando o Telegram está instalado e **não
+depende do comando `zip`** (empacota o `.tdesktop-theme` com o `zipfile` do
+Python). As definições de cores do tema ficam em
+`~/.config/scripts/colors/colors.wt-constants`, herdadas do projeto original.
+
+```sh
+wal-telegram                  # paleta do pywal + wallpaper atual
+wal-telegram --tiled          # fundo de cor sólida
+wal-telegram --gaussian-blur  # desfoca o wallpaper
+wal-telegram --background ~/Imagens/fundo.png
+wal-telegram --palette ~/.cache/wal/colors.sh
+```
+
+O resultado fica em `~/.cache/wal-telegram/{wal,palette}.tdesktop-theme`.
+Para aplicar: Telegram → Configurações → Configurações de chat → Escolher do
+arquivo. O comando `wal-telegram` no PATH é um symlink mantido à parte:
+
+```sh
+ln -sfn ~/.config/scripts/colors/wal-telegram ~/.local/bin/wal-telegram
+```
+
+Dependências: `python3`, `ImageMagick` e `pywal`; a largura da tela é detectada
+por `mmsg`/`wlr-randr` (com fallback para 1920px).
+
 ## Monitores
 
 Regras de monitor são específicas da máquina e ficam em
