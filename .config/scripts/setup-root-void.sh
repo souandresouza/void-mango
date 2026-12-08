@@ -53,6 +53,14 @@ Icon=mango
 Type=Application
 EOF
 
+# O mango.desktop pertence ao pacote mangowc. Sem proteção, cada atualização do
+# pacote restaura "Exec=mango" e a sessão volta a subir SEM barramento D-Bus
+# (sintoma: Thunar não mostra pendrives, polkit/portais/mako quebram). O
+# noextract impede o xbps de sobrescrever o arquivo.
+mkdir -p /etc/xbps.d
+printf 'noextract=/usr/share/wayland-sessions/mango.desktop\n' \
+    > /etc/xbps.d/10-mango-session.conf
+
 echo "==> 4/5  habilita o SDDM no runit"
 if [ ! -e /var/service/sddm ]; then
     ln -s /etc/sv/sddm /var/service/sddm

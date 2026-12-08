@@ -39,6 +39,24 @@ Recarregue a sessão: `mmsg dispatch reload_config`. Se persistir, confira se o
 `swaync`/`waybar` está vivo (`pgrep -a waybar`) e veja o log da sessão em
 `~/.local/share/sddm/wayland-session.log`.
 
+**Thunar não mostra pendrives / dispositivos removíveis.**
+Sintoma de sessão sem barramento D-Bus de sessão: cada app cria um
+`dbus-daemon` próprio (autolaunch em `/tmp/dbus-*`), então o Thunar e o
+`gvfs-udisks2-volume-monitor` caem em buses diferentes. Verifique:
+
+```sh
+echo "$DBUS_SESSION_BUS_ADDRESS"        # deve apontar para um bus único
+ls /tmp/dbus-*                          # vários = buses duplicados
+pgrep -a dbus-daemon
+```
+
+A causa é o `/usr/share/wayland-sessions/mango.desktop` ter voltado para
+`Exec=mango` (o pacote `mangowc` sobrescreve o arquivo nas atualizações). Rode
+`sudo ~/.config/scripts/setup-root-void.sh`, que recria o arquivo com
+`Exec=dbus-run-session -- mango` e adiciona o `noextract` em
+`/etc/xbps.d/10-mango-session.conf`. Depois faça logout/login — todos os apps
+precisam nascer no mesmo bus.
+
 **Monitor errado, resolução errada ou tela desligada.**
 As regras de monitor **não** ficam no git: `~/.config/mango/monitor.toml` é
 gerado por máquina. Rode `~/.config/scripts/detect-monitors.sh --write` e
