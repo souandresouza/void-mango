@@ -36,7 +36,7 @@ sudo sv status /var/service/<nome>/log   # se houver log
 
 **Waybar/notificações não aparecem depois do primeiro deploy.**
 Recarregue a sessão: `mmsg dispatch reload_config`. Se persistir, confira se o
-`swaync`/`waybar` está vivo (`pgrep -a waybar`) e veja o log da sessão em
+`mako` e o `waybar` estão vivos (`pgrep -a 'mako|waybar'`) e veja o log da sessão em
 `~/.local/share/sddm/wayland-session.log`.
 
 **Thunar não mostra pendrives / dispositivos removíveis.**
