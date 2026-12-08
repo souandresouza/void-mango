@@ -167,14 +167,14 @@ mmsg dispatch reload_config
 
 Lista completa em `.config/mango/bind.toml` (abra com `SUPER+A`).
 
-## Apps via Flatpak
+## Apps via Flatpak (opcional)
 
-Alguns apps ficam melhor via Flatpak:
+O Flatpak não faz parte da instalação padrão. Se quiser usar:
 
 ```sh
+sudo xbps-install -S flatpak
 flatpak install -y flathub com.brave.Browser
 flatpak install -y flathub org.localsend.localsend_app
-flatpak install -y flathub dev.zed.Zed
 ```
 
 ## Validação
