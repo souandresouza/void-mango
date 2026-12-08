@@ -18,14 +18,14 @@ text-alignment=center
 max-visible=5
 
 [urgency=normal]
-background-color=#0b090f
-text-color=#dca3df
-border-color=#7A3284
+background-color=#0f1019
+text-color=#b8b6c1
+border-color=#4E536A
 
 [urgency=high]
-background-color=#0b090f
-text-color=#dca3df
-border-color=#7A3284
+background-color=#0f1019
+text-color=#b8b6c1
+border-color=#4E536A
 
 # Modo "não perturbe": ativado por SUPER,k e durante o bloqueio (lock.sh).
 [mode=do-not-disturb]
