@@ -78,7 +78,7 @@ fi
 if command -v makoctl >/dev/null 2>&1; then
     run_color mako
 fi
-if command -v wal-telegram >/dev/null 2>&1; then
+if command -v Telegram >/dev/null 2>&1 || [[ -d "$HOME/.local/share/TelegramDesktop" ]]; then
     run_color telegram
 fi
 
