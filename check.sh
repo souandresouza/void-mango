@@ -33,7 +33,7 @@ done
 if [[ "$CHECK_DEPS" -eq 1 ]]; then
     # Comandos exigidos pela sessão (devem estar no void_install_pkgs.txt).
     REQUIRED=(
-        mmsg waybar swaync rofi swaybg swayidle swaylock
+        mmsg waybar mako rofi swaybg swayidle swaylock
         grim slurp wl-copy wl-paste cliphist jq wlr-randr rsync notify-send
         kitty wlsunset sddm
     )

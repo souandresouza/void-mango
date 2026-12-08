@@ -1,7 +1,7 @@
 # void-mango
 
 Setup pessoal para **Void Linux (x86_64 / glibc / runit)** com o compositor Wayland
-**[MangoWC](https://github.com/DreamMaoMao/mangowc)** (mangowm), Waybar, SwayNC,
+**[MangoWC](https://github.com/DreamMaoMao/mangowc)** (mangowm), Waybar, Mako,
 Swaylock, Swayidle, Rofi, Kitty e os scripts de apoio do dia a dia.
 
 Este repositório une duas coisas num lugar só:
