@@ -244,6 +244,8 @@ main() {
     cp "$SELECTED" "$CURRENT_WALLPAPER" 2>/dev/null || true
 
     # Gera a paleta e atualiza as cores de todos os apps (uma única fonte).
+    # O run-scripts.sh também regenera o tema do Telegram
+    # (colors/telegram-colors.sh -> colors/wal-telegram).
     "$HOME/.config/scripts/run-scripts.sh" "$SELECTED"
     echo "✨ Concluído!" >&2
 }
