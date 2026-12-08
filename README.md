@@ -150,7 +150,7 @@ mmsg dispatch reload_config
 | `SUPER+Return` | Kitty |
 | `SUPER+E` | Thunar |
 | `SUPER+B` | Firefox |
-| `SUPER+Space` | Fuzzel |
+| `SUPER+Space` | Fuzzel (launcher) |
 | `SUPER+L` | Bloquear a tela |
 | `SUPER+R` | Recarregar config do MangoWC |
 | `SUPER+P` | Recarregar Waybar |
