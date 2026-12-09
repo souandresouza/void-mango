@@ -276,55 +276,30 @@ start_recording() {
 }
 
 # ============================================================
-# gpu-screen-recorder (codegen alternative, JOGO/CPU com encoder HW)
-# Mesclado do antigo ~/.config/scripts/screen_recorder.sh.
+# gpu-screen-recorder (padrão)
 # Usa os mesmos /tmp/recording_pid e /tmp/recording_time, então o
 # módulo custom/recorder da waybar funciona igual para os dois motores.
 # ============================================================
 GPU_RECORD_DIR=${GPU_RECORD_DIR:-"$SCREENREC_SAVE_DIR/Recordings"}
-GPU_TEMP_FILE="/tmp/screen_recorder_last.txt"
-GPU_OPTS=${GPU_OPTS:-"-w screen -f 60 -q ultra -a default_output"}
-GPU_SEND_VIA_LOCALSEND=${GPU_SEND_VIA_LOCALSEND:-true}
+# -w portal: funciona no wlroots/mango via xdg-desktop-portal-wlr (sem precisar
+# de cap_sys_admin no gsr-kms-server, exigido pelo modo -w screen/KMS).
+# -fallback-cpu-encoding yes: fallback automático se VAAPI não estiver disponível.
+GPU_OPTS=${GPU_OPTS:-"-w portal -restore-portal-session yes -f 60 -q ultra -a default_output -fallback-cpu-encoding yes"}
 
 # comm do kernel tem só 15 caracteres (-f daria falsos positivos)
 gpu_recording_active() { pgrep -x gpu-screen-reco >/dev/null; }
 
 gpu_stop_recording() {
-    local filename duration
     pkill -x gpu-screen-reco
     sleep 0.5
     notify-send "Recording" "Gravação salva em $GPU_RECORD_DIR" -t 3000
-
-    if $GPU_SEND_VIA_LOCALSEND && command -v zenity >/dev/null 2>&1 && command -v localsend >/dev/null 2>&1; then
-        if zenity --question --title="Enviar para celular?" \
-                  --text="Deseja enviar a gravação para o celular via LocalSend?\n\nO arquivo continua salvo em:\n$GPU_RECORD_DIR" \
-                  --ok-label="Enviar" --cancel-label="Não enviar" --width=400; then
-            filename=$(cat "$GPU_TEMP_FILE" 2>/dev/null)
-            if [[ -n "$filename" && -f "$GPU_RECORD_DIR/$filename" ]]; then
-                if localsend send "$GPU_RECORD_DIR/$filename"; then
-                    notify-send "Recording" "Enviado: $filename"
-                else
-                    notify-send "Recording" "Falha ao enviar; salvo em $GPU_RECORD_DIR/$filename"
-                fi
-            else
-                notify-send "Recording" "Arquivo não encontrado"
-            fi
-        else
-            notify-send "Recording" "Mantido localmente em $GPU_RECORD_DIR"
-        fi
-    else
-        notify-send "Recording" "Mantido localmente em $GPU_RECORD_DIR"
-    fi
-
-    rm -f "$GPU_TEMP_FILE"
 }
 
 gpu_start_recording() {
     local filename
     mkdir -p "$GPU_RECORD_DIR"
     filename="Screen_recording_$(date +"%d%m%Y_%H%M%S").mkv"
-    echo "$filename" > "$GPU_TEMP_FILE"
-    notify-send "Recording" "Iniciada — SUPER+SHIFT+g para parar" -t 2000
+    notify-send "Recording" "Iniciada — SUPER+SHIFT+G para parar" -t 2000
 
     # shellcheck disable=SC2086
     setsid -f gpu-screen-recorder $GPU_OPTS -o "$GPU_RECORD_DIR/$filename" </dev/null >>/tmp/gpu-screen-recorder.log 2>&1
@@ -332,8 +307,8 @@ gpu_start_recording() {
     local gsr_pid
     gsr_pid=$(pgrep -xn gpu-screen-reco 2>/dev/null || true)
     if [ -z "$gsr_pid" ]; then
-        notify-send -u critical "Recording" "Falha ao iniciar gpu-screen-recorder" -i dialog-error
-        rm -f "$PID_FILE" "$TIME_FILE" "$GPU_TEMP_FILE"
+        notify-send -u critical "Recording" "Falha ao iniciar gpu-screen-recorder (veja /tmp/gpu-screen-recorder.log)" -i dialog-error
+        rm -f "$PID_FILE" "$TIME_FILE"
         return 1
     fi
 
