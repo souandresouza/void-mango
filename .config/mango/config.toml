@@ -143,7 +143,7 @@ exec_once = [
     "~/.config/scripts/idle_start.sh",
     "~/.config/scripts/cliphist-start.sh",
     "/usr/bin/xdg-user-dirs-update",
-    "~/.config/scripts/random-wallpaper.sh",
+    "~/.config/scripts/random-wallpaper.sh --restore",
     "/usr/libexec/xdg-desktop-portal-wlr",
 ]
 # ~/.config/scripts/wifi-best-autostart.sh — removido: causava desconexões/reconexões no Wi-Fi
