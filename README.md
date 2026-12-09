@@ -186,7 +186,7 @@ mmsg dispatch reload_config
 | `SUPER+P` | Recarregar Waybar |
 | `SUPER+K` | Central de notificações |
 | `SUPER+A` | Ver atalhos |
-| `SUPER+H` | Trocar wallpaper |
+| `SUPER+H` | Sortear novo wallpaper |
 | `SUPER+V` | Histórico do clipboard |
 | `SUPER+SHIFT+G` | Gravar a tela |
 | `SUPER+M` | Menu de saída/suspensão |
@@ -227,6 +227,10 @@ mango -p -c ~/.config/mango/config.toml
 ## Notas
 
 - **Wallpaper padrão**: só `~/.config/wallpapers/default-dark.png` é versionado.
+- **Wallpaper**: `SUPER+H` (`random-wallpaper.sh`) sorteia e aplica um novo.
+  No login, o autostart usa `random-wallpaper.sh --restore`, que mantém o último
+  wallpaper e regenera a paleta e os temas (incluindo o do Telegram) a partir
+  dele.
 - **Sem systemd**: o setup usa runit (`sv`, `/var/service/`). Comandos de
   energia na UI usam `loginctl` (elogind).
 - **Teclado virtual**: `wvkbd` (`SUPER+SHIFT+O`); para tecla `ç` dedicada, rode

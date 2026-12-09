@@ -1,5 +1,10 @@
 #!/bin/bash
 # ~/.config/scripts/random-wallpaper.sh
+#
+# Uso:
+#   random-wallpaper.sh            # sorteia e aplica um novo wallpaper (SUPER+H)
+#   random-wallpaper.sh --restore  # mantém o wallpaper anterior (autostart/login)
+#   random-wallpaper.sh --help
 
 set -euo pipefail
 
@@ -52,6 +57,34 @@ get_current_wallpaper() {
     else
         echo ""
     fi
+}
+
+# Último wallpaper aplicado: histórico primeiro, depois a cópia em cache.
+find_last_wallpaper() {
+    local wallpaper
+
+    wallpaper="$(get_current_wallpaper)"
+    if [[ -n "$wallpaper" && -f "$wallpaper" ]]; then
+        printf '%s\n' "$wallpaper"
+        return 0
+    fi
+
+    if [[ -f "$CURRENT_WALLPAPER" ]]; then
+        printf '%s\n' "$CURRENT_WALLPAPER"
+        return 0
+    fi
+
+    return 1
+}
+
+usage() {
+    cat <<EOF
+Uso: $(basename "$0") [--restore]
+
+  (sem argumento)  sorteia e aplica um novo wallpaper
+  --restore        reaplica o último wallpaper sem sortear (autostart)
+  -h, --help       mostra esta ajuda
+EOF
 }
 
 # Lista todos os wallpapers disponíveis
@@ -215,14 +248,63 @@ apply_wallpaper() {
     return 1
 }
 
+# Reaplica o último wallpaper sem sortear nem alterar histórico/ciclo.
+restore_wallpaper() {
+    local wallpaper
+
+    wallpaper="$(find_last_wallpaper)" || return 1
+
+    echo "♻️  Mantendo wallpaper: $(basename "$wallpaper")" >&2
+
+    if ! apply_wallpaper "$wallpaper"; then
+        return 1
+    fi
+
+    if [[ "$wallpaper" != "$CURRENT_WALLPAPER" ]]; then
+        cp "$wallpaper" "$CURRENT_WALLPAPER" 2>/dev/null || true
+    fi
+
+    # Regenera a paleta e os temas (inclusive o do Telegram) a partir do
+    # wallpaper que foi mantido.
+    if ! "$HOME/.config/scripts/run-scripts.sh" "$wallpaper"; then
+        echo "random-wallpaper: aviso: run-scripts.sh falhou" >&2
+    fi
+
+    return 0
+}
+
 # ============================================
 # MAIN
 # ============================================
 
 main() {
-    echo "🚀 Iniciando troca de wallpaper..." >&2
+    local mode="random"
+
+    case "${1:-}" in
+        "") ;;
+        --restore) mode="restore" ;;
+        -h | --help)
+            usage
+            return 0
+            ;;
+        *)
+            echo "random-wallpaper: opção desconhecida: $1" >&2
+            usage >&2
+            return 1
+            ;;
+    esac
 
     ensure_directories
+
+    if [[ "$mode" == "restore" ]]; then
+        if restore_wallpaper; then
+            echo "✨ Concluído!" >&2
+            return 0
+        fi
+        echo "ℹ️  Nenhum wallpaper anterior disponível; sorteando um novo." >&2
+    fi
+
+    echo "🚀 Iniciando troca de wallpaper..." >&2
 
     SELECTED=$(select_wallpaper)
 
