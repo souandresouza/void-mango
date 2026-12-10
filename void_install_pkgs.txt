@@ -78,6 +78,7 @@ libheif
 libopenraw
 libpulseaudio
 libreoffice
+libspa-bluetooth
 light
 linux
 linux-firmware
