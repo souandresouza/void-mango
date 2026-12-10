@@ -134,9 +134,9 @@
 "SHIFT+Right" = "resizewin,+50,+0"
 
 # mídia e brilho
-"SHIFT+XF86MonBrightnessUp" = "spawn,brightnessctl -n1 set 100%"
-"none+XF86MonBrightnessUp" = "spawn,brightnessctl -n1 set 10%+"
-"none+XF86MonBrightnessDown" = "spawn,brightnessctl -n1 set 10%-"
+"SHIFT+XF86MonBrightnessUp" = "spawn,~/.config/scripts/brightness.sh max"
+"none+XF86MonBrightnessUp" = "spawn,~/.config/scripts/brightness.sh up"
+"none+XF86MonBrightnessDown" = "spawn,~/.config/scripts/brightness.sh down"
 
 "none+XF86AudioRaiseVolume" = "spawn,wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+"
 "none+XF86AudioLowerVolume" = "spawn,wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"
