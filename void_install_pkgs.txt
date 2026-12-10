@@ -78,6 +78,7 @@ libheif
 libopenraw
 libpulseaudio
 libreoffice
+light
 linux
 linux-firmware
 linux-firmware-amd

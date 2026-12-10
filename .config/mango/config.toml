@@ -138,6 +138,7 @@ exec_once = [
     "/usr/libexec/polkit-kde-authentication-agent-1",
     "~/.config/scripts/ssh-agent.sh",
     "~/.config/scripts/audio-start.sh",
+    "~/.config/scripts/brightness.sh init",
     "waybar",
     "mako",
     "~/.config/scripts/idle_start.sh",
