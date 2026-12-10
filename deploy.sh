@@ -30,6 +30,7 @@ CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/void-mango"
 TARGETS=(
     mango scripts rofi swayidle wallpapers
     cava fastfetch kitty mako mpv swaylock swaync waybar zathura
+    xdg-desktop-portal-wlr
 )
 
 # Arquivos soltos do $HOME versionados junto (fora de ~/.config).

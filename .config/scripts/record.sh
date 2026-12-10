@@ -284,12 +284,18 @@ GPU_RECORD_DIR=${GPU_RECORD_DIR:-"$SCREENREC_SAVE_DIR/Recordings"}
 # -w portal: funciona no wlroots/mango via xdg-desktop-portal-wlr (sem precisar
 # de cap_sys_admin no gsr-kms-server, exigido pelo modo -w screen/KMS).
 # -fallback-cpu-encoding yes: fallback automático se VAAPI não estiver disponível.
+# O seletor de fonte do portal está restrito a monitores em
+# ~/.config/xdg-desktop-portal-wlr/config: gravar uma janela gera um vídeo
+# maior que a janela, com ela centralizada e bordas pretas ao redor.
 GPU_OPTS=${GPU_OPTS:-"-w portal -restore-portal-session yes -f 60 -q ultra -a default_output -fallback-cpu-encoding yes"}
 
 # comm do kernel tem só 15 caracteres (-f daria falsos positivos)
 gpu_recording_active() { pgrep -x gpu-screen-reco >/dev/null; }
 
 gpu_stop_recording() {
+    # Se a gravação for parada com o seletor do portal aberto, o rofi fica
+    # órfão e o próximo seletor se recusa a abrir ("Rofi already running?").
+    pkill -f 'rofi -dmenu.*Monitor para gravar:' 2>/dev/null
     pkill -x gpu-screen-reco
     sleep 0.5
     notify-send "Recording" "Gravação salva em $GPU_RECORD_DIR" -t 3000
