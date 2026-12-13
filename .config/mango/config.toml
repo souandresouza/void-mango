@@ -146,6 +146,7 @@ exec_once = [
     "/usr/bin/xdg-user-dirs-update",
     "~/.config/scripts/random-wallpaper.sh --restore",
     "/usr/libexec/xdg-desktop-portal-wlr",
+    "~/.config/scripts/wlsunset.sh",
 ]
 # ~/.config/scripts/wifi-best-autostart.sh — removido: causava desconexões/reconexões no Wi-Fi
 
