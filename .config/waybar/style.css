@@ -127,6 +127,7 @@ tooltip label {
 #pulseaudio,
 #backlight,
 #battery,
+#idle_inhibitor,
 #custom-recorder,
 #custom-recordertime {
     margin: 5px 2px;
@@ -160,6 +161,7 @@ tooltip label {
 #pulseaudio:hover,
 #backlight:hover,
 #battery:hover,
+#idle_inhibitor:hover,
 #custom-recorder:hover,
 #custom-recordertime:hover {
     background-color: alpha(@color3, 0.45);
@@ -186,9 +188,7 @@ tooltip label {
     color: alpha(@color8, 0.75);
 }
 
-#backlight,
-#cpu,
-#memory {
+#backlight {
     color: @color2;
 }
 
@@ -205,6 +205,14 @@ tooltip label {
     background-color: @color5;
     color: @color2;
     animation: blink 1s steps(12) infinite alternate;
+}
+
+#idle_inhibitor.activated {
+    color: @color4;
+}
+
+#idle_inhibitor.deactivated {
+    color: alpha(@color8, 0.75);
 }
 
 /* --- Gravação de tela ------------------------------------------------- */

@@ -1,14 +1,19 @@
 #!/bin/sh
 
-# Lista os atalhos de teclado de ~/.config/mango/bind.toml para busca no rofi.
+# Lista os atalhos de ~/.config/mango/bind.toml para busca no rofi.
+# Mostra seções (bind/mousebind/axisbind) e normaliza o formato "tecla -> ação".
 awk '
-    /^\[/ { inbind = ($0 ~ /^\[bind\./) }
-    inbind && /^"/ {
+    /^\[/ {
+        section = $0
+        gsub(/[\[\]]/, "", section)
+        in_section = (section ~ /^(bind\.|mousebind\.|axisbind\.)/)
+        next
+    }
+    in_section && /^"/ {
         line = $0
         sub(/^"/, "", line)
         sub(/"[[:space:]]*=[[:space:]]*"/, "  ->  ", line)
         sub(/"[[:space:]]*$/, "", line)
-        print line
+        if (line != "") print "[" section "]  " line
     }
-' "$HOME/.config/mango/bind.toml" |\
- rofi -dmenu -i -no-sort -only-match -lines 30 -p " Buscar :> "
+' "$HOME/.config/mango/bind.toml" | rofi -dmenu -i -no-sort -p " Atalhos " -lines 30
