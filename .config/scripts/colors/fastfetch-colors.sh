@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # ~/.config/scripts/colors/fastfetch-colors.sh
-# Regenera a configuração do fastfetch de forma neutra (logo da distro e
-# informações do sistema). A paleta do terminal vem do wal, então o
-# fastfetch acompanha o tema automaticamente.
+# O fastfetch usa as cores do terminal (paleta do wal), então não precisa
+# regerar tema. Apenas garante um config padrão se não existir, sem
+# sobrescrever personalizações do usuário.
 
 set -eu
 
@@ -10,6 +10,11 @@ CONFIG_DIR="$HOME/.config/fastfetch"
 CONFIG_FILE="$CONFIG_DIR/config.jsonc"
 
 mkdir -p "$CONFIG_DIR"
+
+if [[ -f "$CONFIG_FILE" ]]; then
+    echo "fastfetch: config existente preservado em $CONFIG_FILE"
+    exit 0
+fi
 
 cat > "$CONFIG_FILE" << 'EOF'
 {
@@ -30,19 +35,24 @@ cat > "$CONFIG_FILE" << 'EOF'
         "title",
         "separator",
         "os",
+        "host",
         "kernel",
         "uptime",
+        "packages",
         "shell",
+        "display",
         "wm",
         "terminal",
         "cpu",
+        "gpu",
         "memory",
+        "swap",
         "disk",
-        "packages",
+        "localip",
         "break",
         "colors"
     ]
 }
 EOF
 
-echo "fastfetch: configuração neutra atualizada em $CONFIG_FILE"
+echo "fastfetch: config padrão criado em $CONFIG_FILE"
