@@ -11,8 +11,9 @@
 #
 # Depois de gravar, aplique com: mmsg dispatch reload_config
 #
-# Só monitores habilitados entram nas regras. O wlr-randr informa modo atual,
-# posição e escala; a saída vira uma regra por monitor, na ordem dos outputs.
+# Só monitores habilitados entram nas regras. Para cada monitor, escolhe a
+# maior taxa de atualização (Hz) disponível na resolução preferida (ou atual),
+# preservando posição e escala; a saída vira uma regra por monitor.
 # =============================================================================
 
 set -euo pipefail
@@ -37,19 +38,46 @@ command -v wlr-randr >/dev/null 2>&1 || {
 
 rules="$(
     wlr-randr 2>/dev/null | awk '
-        function flush() {
-            if (name != "" && enabled && w != "" && r != "") {
-                printf "[[rule.monitor_rule]]\nname = \"^%s$\"\nwidth = %d\nheight = %d\nrefresh = %d\nx = %d\ny = %d\nscale = %s\nvrr = 0\nrr = 0\n\n",
-                       name, w, h, r + 0, x + 0, y + 0, scale
+        function best_for_output(    i, bw, bh, br, pw, ph) {
+            # Escolhe a melhor taxa para a resolução preferida (ou atual).
+            bw=""; bh=""; br=""; pw=""; ph=""
+            for (i = 1; i <= nmode; i++) {
+                if (mpref[i] == 1) { pw = mw[i]; ph = mh[i]; break }
             }
-            name = ""; enabled = 0; w = ""; h = ""; r = ""; x = ""; y = ""
+            if (pw == "") {
+                for (i = 1; i <= nmode; i++) {
+                    if (mcur[i] == 1) { pw = mw[i]; ph = mh[i]; break }
+                }
+            }
+            for (i = 1; i <= nmode; i++) {
+                if (pw != "" && (mw[i] != pw || mh[i] != ph)) continue
+                if (br == "" || mr[i] + 0 > br + 0) { bw = mw[i]; bh = mh[i]; br = mr[i] }
+            }
+            # fallback: maior Hz absoluto
+            if (br == "") {
+                for (i = 1; i <= nmode; i++) {
+                    if (br == "" || mr[i] + 0 > br + 0) { bw = mw[i]; bh = mh[i]; br = mr[i] }
+                }
+            }
+            w = bw; h = bh; r = br
+        }
+        function flush(    i) {
+            if (name != "" && enabled && nmode > 0) {
+                best_for_output()
+                if (w != "" && r != "") {
+                    printf "[[rule.monitor_rule]]\nname = \"^%s$\"\nwidth = %d\nheight = %d\nrefresh = %d\nx = %d\ny = %d\nscale = %s\nvrr = 0\nrr = 0\n\n",
+                           name, w, h, r + 0, x + 0, y + 0, scale
+                }
+            }
+            name = ""; enabled = 0; w = ""; h = ""; r = ""; x = ""; y = ""; nmode = 0
+            delete mw; delete mh; delete mr; delete mpref; delete mcur
         }
         # Início de um novo output: "NOME "..."
         /^[^[:space:]]/ {
             flush()
             name = $1
             gsub(/"/, "", name)
-            enabled = 0; scale = "1"; x = "0"; y = "0"
+            enabled = 0; scale = "1"; x = "0"; y = "0"; nmode = 0
             next
         }
         /^[[:space:]]+Enabled: yes/ { enabled = 1; next }
@@ -59,13 +87,14 @@ rules="$(
             next
         }
         /^[[:space:]]+Scale: / { scale = $2 + 0; next }
-        # Modo atual: "1920x1080 px, 100.000000 Hz (current)"
+        # Modo: "1920x1080 px, 100.000000 Hz (preferred, current)"
         /^[[:space:]]+[0-9]+x[0-9]+ px,/ {
-            if ($0 ~ /\(.*current/) {
-                split($1, dim, "x")
-                w = dim[1]; h = dim[2]
-                r = $3 + 0
-            }
+            nmode++
+            split($1, dim, "x")
+            mw[nmode] = dim[1]; mh[nmode] = dim[2]
+            mr[nmode] = $3 + 0
+            mpref[nmode] = ($0 ~ /preferred/) ? 1 : 0
+            mcur[nmode]  = ($0 ~ /current/) ? 1 : 0
             next
         }
         END { flush() }
