@@ -9,10 +9,10 @@ if [ -z "${SSH_AUTH_SOCK:-}" ] && [ -S "$HOME/.ssh/agent.sock" ]; then
 fi
 [ -x "$HOME/.config/scripts/ssh-agent.sh" ] && "$HOME/.config/scripts/ssh-agent.sh" 2>/dev/null || true
 
-# Recarrega a chave padrão quando o agente estiver sem identidades (após reboot)
-if [ -S "${SSH_AUTH_SOCK:-}" ] && [ -f "$HOME/.ssh/id_ed25519" ] && ! ssh-add -l >/dev/null 2>&1; then
-    ssh-add -q "$HOME/.ssh/id_ed25519" 2>/dev/null || true
-fi
+# A chave SSH não é carregada automaticamente (evita prompt de passphrase ao abrir
+# o terminal). Carregue sob demanda quando precisar:
+#   ssh-add ~/.ssh/id_ed25519
+# Para push no GitHub, prefira HTTPS + `gh auth login`/`gh auth setup-git`.
 
 # If not running interactively, don't do anything
 [[ $- != *i* ]] && return

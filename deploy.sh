@@ -34,7 +34,7 @@ TARGETS=(
 )
 
 # Arquivos soltos do $HOME versionados junto (fora de ~/.config).
-HOME_FILES=(.bashrc)
+HOME_FILES=(.bashrc .bash_profile)
 
 # Arquivos de tema gerados a partir do wallpaper (run-scripts.sh).
 # A fonte versionada fica em defaults/<app>/<arquivo>. O deploy nunca os copia

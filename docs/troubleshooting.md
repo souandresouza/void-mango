@@ -62,6 +62,15 @@ Confira `sudo sv status greetd` e se `agetty-tty1` ou `sddm` ainda estão
 habilitados em `/var/service/` (disputam VT/seat). O `vt = 1` do
 `/etc/greetd/config.toml` exige `agetty-tty1` desabilitado.
 
+**Usando autologin no TTY (alternativa pessoal, fora do padrão do repo).**
+O autologin precisa estar restrito à `tty1` (condicione `GETTY_ARGS` a
+`"${tty}" = "tty1"` no `/etc/sv/agetty-tty1/conf`, pois o conf é compartilhado
+pelas outras TTYs) e o arquivo `/etc/sv/agetty-tty1/down` não pode existir.
+O `~/.bash_profile` deve iniciar o Mango só na `tty1` com
+`dbus-run-session -- mango`. Se a tty1 ficar com mensagens de boot e sem
+login, verifique se `agetty-tty1` está habilitado em `/var/service/` e sem o
+arquivo `down`.
+
 **Monitor errado, resolução errada ou tela desligada.**
 As regras de monitor **não** ficam no git: `~/.config/mango/monitor.toml` é
 gerado por máquina. Rode `~/.config/scripts/detect-monitors.sh --write` e

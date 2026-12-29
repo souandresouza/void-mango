@@ -289,8 +289,15 @@ sudo reboot
    ```
 5. Reinicie e entre pelo `tuigreet` no VT 1; o MangoWM sobe automaticamente.
 
-> Sem greetd, inicie no tty com `dbus-run-session -- mango` (o barramento de
-> sessão é obrigatório para mako, portais, polkit e Thunar enxergar pendrives).
+> **Alternativa pessoal (não é o padrão do repo):** por preferência pessoal,
+> este setup pode usar autologin no TTY1 + auto-start do Mango (sem greeter).
+> Veja a nota em [`README.md`](../README.md#login-padrão-greetd--tuigreet) e o
+> `.bash_profile` do repo. Não é recomendado como padrão geral (acesso físico à
+> `tty1` entra sem senha).
+>
+> Sem greeter/autologin, inicie no tty com `dbus-run-session -- mango` (o
+> barramento de sessão é obrigatório para mako, portais, polkit e Thunar
+> enxergar pendrives).
 
 ---
 

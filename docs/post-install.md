@@ -240,10 +240,12 @@ inicialização. Para uma ISO idêntica às oficiais (com `void-installer`), use
 `./mkiso.sh`. ISO de live não substitui o guia de instalação: ela só acelera o
 primeiro boot.
 
-## 9) Login (greetd + tuigreet), serviços runit e manutenção
+## 9) Login, serviços runit e manutenção
 
-O login padrão é `greetd` + `tuigreet` no VT 1, sem Xorg. Configuração em
-`/etc/greetd/config.toml` (`user = "_greeter"`):
+### Padrão do repo: greetd + tuigreet
+
+O login **padrão do repo** é `greetd` + `tuigreet` no VT 1, sem Xorg.
+Configuração em `/etc/greetd/config.toml` (`user = "_greeter"`):
 
 ```toml
 [terminal]
@@ -257,6 +259,26 @@ user = "_greeter"
 Não habilite `sddm` ou `agetty-tty1` junto com `greetd` (conflito de VT/seat).
 Para depurar o login: `sudo sv status greetd`, `sudo tail -f /var/log/messages`
 (se usar socklog) ou entre num tty e rode `dbus-run-session -- mango`.
+
+### Alternativa pessoal (autologin no TTY, sem greeter)
+
+> **Decisão pessoal (não é o padrão do repo).** Por preferência pessoal, este
+> setup também pode usar **autologin no TTY1 + auto-start do Mango** em vez do
+> `greetd`/`tuigreet`. É mais simples, mas **não** é recomendado como padrão
+> geral: quem tiver acesso físico ao teclado na `tty1` entra na sessão sem
+> senha.
+
+Resumo (runit): configurar `/etc/sv/agetty-tty1/conf` com
+`GETTY_ARGS="--autologin <usuario> --noclear"` **somente** quando
+`"${tty}" = "tty1"`, remover `/etc/sv/agetty-tty1/down`, habilitar
+`agetty-tty1` e desabilitar `greetd`. No `~/.bash_profile` (exemplo no repo em
+`.bash_profile`), iniciar só na `tty1`:
+
+```sh
+if [ -z "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ] && [ "$(tty)" = "/dev/tty1" ]; then
+    dbus-run-session -- mango
+fi
+```
 
 A lista comentada de serviços está em `services/runit-services.txt`.
 Para rotina de pacotes e atualizações, veja [`docs/maintenance.md`](maintenance.md).

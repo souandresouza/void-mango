@@ -264,10 +264,11 @@ flatpak install -y flathub org.localsend.localsend_app
 mango -p -c ~/.config/mango/config.toml
 ```
 
-## Login (greetd + tuigreet)
+## Login (padrão: greetd + tuigreet)
 
-O login é feito por `greetd` + `tuigreet` direto no VT 1 — sem Xorg, sem Qt e
-sem display manager gráfico. O `/etc/greetd/config.toml` inicia a sessão com:
+O login **padrão do repo** é `greetd` + `tuigreet` direto no VT 1 — sem Xorg,
+sem Qt e sem display manager gráfico. O `/etc/greetd/config.toml` inicia a
+sessão com:
 
 ```toml
 [terminal]
@@ -283,7 +284,49 @@ sistema, e sem o barramento de sessão o mako, os portais, o polkit e o Thunar
 não enxergam pendrives. O `setup-void.sh` (e `~/.config/scripts/setup-root-void.sh`)
 também desabilita `agetty-tty1` e um eventual `sddm` para não disputar o VT.
 
-Sem greetd, inicie no tty com `dbus-run-session -- mango`.
+### Alternativa pessoal (autologin no TTY, sem greeter)
+
+> **Decisão pessoal deste setup (não é o padrão do repo).** Por preferência
+> pessoal, eu (André) uso **autologin no TTY1 + auto-start do Mango** em vez do
+> `greetd`/`tuigreet`: login direto, sem greeter. Isso **não** é recomendado
+> como padrão geral, porque quem tiver acesso físico ao teclado na `tty1` entra
+> na sessão sem senha.
+
+Como fica (runit + `agetty`):
+
+```sh
+# /etc/sv/agetty-tty1/conf — autologin SOMENTE na tty1
+if [ -x /sbin/agetty -o -x /bin/agetty ]; then
+	if [ "${tty}" = "tty1" ]; then
+		GETTY_ARGS="--autologin andre --noclear"
+	fi
+fi
+
+BAUD_RATE=38400
+TERM_NAME=linux
+```
+
+```sh
+# habilitar o agetty-tty1 e desabilitar o greetd (não usar os dois juntos)
+sudo rm -f /var/service/greetd
+sudo rm -f /etc/sv/agetty-tty1/down
+sudo ln -s /etc/sv/agetty-tty1 /var/service/
+```
+
+E no `~/.bash_profile` (há um exemplo no repo em `.bash_profile`), iniciar o
+Mango só na `tty1`:
+
+```sh
+if [ -z "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ] && [ "$(tty)" = "/dev/tty1" ]; then
+    dbus-run-session -- mango
+fi
+```
+
+Para voltar ao padrão do repo: reative o `greetd`, remova o `agetty-tty1` de
+`/var/service/` e apague o bloco de auto-start do `~/.bash_profile`.
+
+Sem greeter/autologin, você também pode iniciar manualmente no tty com
+`dbus-run-session -- mango`.
 
 ## Notas (Void / runit)
 
