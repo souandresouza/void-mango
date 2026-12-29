@@ -57,14 +57,14 @@ sh bootstrap.sh --clone-only
 ```
 
 O instalador é **idempotente** e pergunta antes de cada mudança relevante
-(pacotes, seat manager/elogind, SDDM, multilib, mkinitcpio, autostart do
-PipeWire). Rode quantas vezes quiser.
+(pacotes, seat manager/elogind, greetd/tuigreet, multilib, mkinitcpio, autostart
+do PipeWire). Rode quantas vezes quiser.
 
 ## O que o instalador configura
 
 - Instala os pacotes de `void_install_pkgs.txt` (lista XBPS).
 - Habilita serviços runit: `dbus`, **elogind**, `NetworkManager`, `bluetoothd`,
-  `cronie`, `tlp`, `zramen`, `iptables` e opcionalmente `sddm`.
+  `cronie`, `tlp`, `zramen`, `iptables` e `greetd` (login TUI com `tuigreet`).
 - Ajusta grupos do usuário (`wheel`, `audio`, `video`, `input`, `network`,
   `storage`, etc.) e habilita `sudo` para `wheel` se necessário.
 - Configura PipeWire + WirePlumber + interface PulseAudio.
@@ -227,6 +227,27 @@ flatpak install -y flathub org.localsend.localsend_app
 ./check.sh --all         # tudo
 mango -p -c ~/.config/mango/config.toml
 ```
+
+## Login (greetd + tuigreet)
+
+O login é feito por `greetd` + `tuigreet` direto no VT 1 — sem Xorg, sem Qt e
+sem display manager gráfico. O `/etc/greetd/config.toml` inicia a sessão com:
+
+```toml
+[terminal]
+vt = 1
+
+[default_session]
+command = "tuigreet --time --remember --cmd 'dbus-run-session -- mango'"
+user = "_greeter"
+```
+
+`dbus-run-session` é obrigatório: o serviço `dbus` fornece só o barramento de
+sistema, e sem o barramento de sessão o mako, os portais, o polkit e o Thunar
+não enxergam pendrives. O `setup-void.sh` (e `~/.config/scripts/setup-root-void.sh`)
+também desabilita `agetty-tty1` e um eventual `sddm` para não disputar o VT.
+
+Sem greetd, inicie no tty com `dbus-run-session -- mango`.
 
 ## Notas (Void / runit)
 

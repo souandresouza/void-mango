@@ -85,41 +85,29 @@ if [ -L /var/service/zramen ] && [ ! -f /etc/sv/zramen/conf ]; then
     warn "conf do zramen ausente em /etc/sv/zramen/conf — ajuste antes de rebootar"
 fi
 
-printf '[void] Habilitar SDDM (login gráfico)? [s/N] '
-read -r SDDM_CHOICE || SDDM_CHOICE="n"
-case "$SDDM_CHOICE" in
-    s|S|sim|SIM|Sim|yes|y|Y)
-        enable_svc sddm
-        mkdir -p /usr/share/wayland-sessions /etc/sddm.conf.d /etc/xbps.d
-        cat > /usr/share/wayland-sessions/mango.desktop <<'EOF'
-[Desktop Entry]
-Encoding=UTF-8
-Name=Mango
-DesktopNames=mango;wlroots
-Comment=mango WM
-Exec=dbus-run-session -- mango
-Icon=mango
-Type=Application
-EOF
-        # O pacote mangowc traz Exec=mango; sem noextract a atualização remove
-        # o dbus-run-session e quebra mako/portais/polkit na sessão.
-        printf 'noextract=/usr/share/wayland-sessions/mango.desktop\n' \
-            > /etc/xbps.d/10-mango-session.conf
-        if [ ! -e /etc/sddm.conf.d/10-local.conf ]; then
-            cat > /etc/sddm.conf.d/10-local.conf <<'EOF'
-[General]
-DisplayServer=x11
-InputMethod=
-Numlock=on
-
-[Theme]
-Current=elarun
-EOF
-        fi
-        log "sessão Mango criada (dbus-run-session -- mango) e protegida contra sobrescrita"
+printf '[void] Habilitar greetd + tuigreet (login Wayland/TUI)? [S/n] '
+read -r GREETD_CHOICE || GREETD_CHOICE="s"
+case "$GREETD_CHOICE" in
+    n|N|nao|NAO|Não|no)
+        log "greetd não habilitado (inicie o mango no tty com: dbus-run-session -- mango)"
         ;;
     *)
-        log "SDDM não habilitado (inicie o mango no tty com: dbus-run-session -- mango)"
+        if [ -L /var/service/sddm ]; then
+            rm -f /var/service/sddm && log "SDDM desabilitado (conflita com greetd)"
+        fi
+        disable_svc agetty-tty1
+        mkdir -p /etc/sv/agetty-tty1 /etc/greetd
+        : > /etc/sv/agetty-tty1/down   # evita que agetty retome o VT 1
+        cat > /etc/greetd/config.toml <<'EOF'
+[terminal]
+vt = 1
+
+[default_session]
+command = "tuigreet --time --remember --cmd 'dbus-run-session -- mango'"
+user = "_greeter"
+EOF
+        enable_svc greetd
+        log "greetd + tuigreet configurados (VT 1); reinicie para entrar no login"
         ;;
 esac
 

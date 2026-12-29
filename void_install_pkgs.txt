@@ -43,6 +43,7 @@ firefox
 fsarchiver
 fzf
 geoclue2
+greetd
 gimp
 git
 github-cli
@@ -131,7 +132,6 @@ rsync
 rust
 satty
 scrcpy
-sddm
 shellcheck
 shfmt
 slurp
@@ -154,6 +154,7 @@ tlp
 tree
 ttf-opensans
 tty-clock
+tuigreet
 tumbler
 udiskie
 ufw
@@ -177,7 +178,6 @@ xdg-desktop-portal-gtk
 xdg-desktop-portal-wlr
 xdg-user-dirs
 xdg-utils
-xf86-video-amdgpu
 xfsprogs
 yazi
 zathura-pdf-mupdf

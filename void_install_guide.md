@@ -71,9 +71,12 @@ sudo ln -s /etc/sv/bluetoothd /var/service/
 sudo ln -s /etc/sv/cronie /var/service/
 sudo ln -s /etc/sv/tlp /var/service/
 sudo ln -s /etc/sv/zramen /var/service/
-# opcional:
-sudo ln -s /etc/sv/sddm /var/service/
+sudo ln -s /etc/sv/greetd /var/service/   # login TUI (tuigreet) no VT 1
 ```
+
+O `greetd` substitui o `agetty-tty1` no VT 1 e inicia o MangoWM com
+`dbus-run-session -- mango` (ver `/etc/greetd/config.toml` e a seção "Login" do
+README). Não habilite `sddm` junto: disputam seat/VT.
 
 Conferir:
 ```sh

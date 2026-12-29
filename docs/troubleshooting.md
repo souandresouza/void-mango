@@ -36,8 +36,9 @@ sudo sv status /var/service/<nome>/log   # se houver log
 
 **Waybar/notificações não aparecem depois do primeiro deploy.**
 Recarregue a sessão: `mmsg dispatch reload_config`. Se persistir, confira se o
-`mako` e o `waybar` estão vivos (`pgrep -a 'mako|waybar'`) e veja o log da sessão em
-`~/.local/share/sddm/wayland-session.log`.
+`mako` e o `waybar` estão vivos (`pgrep -a 'mako|waybar'`) e se o greetd está
+de pé (`sudo sv status greetd`). Para ver a saída do compositor, entre num tty
+e rode `dbus-run-session -- mango`.
 
 **Thunar não mostra pendrives / dispositivos removíveis.**
 Sintoma de sessão sem barramento D-Bus de sessão: cada app cria um
@@ -50,12 +51,16 @@ ls /tmp/dbus-*                          # vários = buses duplicados
 pgrep -a dbus-daemon
 ```
 
-A causa é o `/usr/share/wayland-sessions/mango.desktop` ter voltado para
-`Exec=mango` (o pacote `mangowc` sobrescreve o arquivo nas atualizações). Rode
-`sudo ~/.config/scripts/setup-root-void.sh`, que recria o arquivo com
-`Exec=dbus-run-session -- mango` e adiciona o `noextract` em
-`/etc/xbps.d/10-mango-session.conf`. Depois faça logout/login — todos os apps
-precisam nascer no mesmo bus.
+A causa é a sessão ter sido iniciada sem `dbus-run-session` (por exemplo,
+`mango` digitado direto no tty, ou `/etc/greetd/config.toml` sem o prefixo).
+Rode `sudo ~/.config/scripts/setup-root-void.sh`, que reescreve
+`/etc/greetd/config.toml` com `tuigreet --time --remember --cmd 'dbus-run-session -- mango'`.
+Depois reinicie — todos os apps precisam nascer no mesmo bus.
+
+**Tela de login não aparece / greetd não sobe.**
+Confira `sudo sv status greetd` e se `agetty-tty1` ou `sddm` ainda estão
+habilitados em `/var/service/` (disputam VT/seat). O `vt = 1` do
+`/etc/greetd/config.toml` exige `agetty-tty1` desabilitado.
 
 **Monitor errado, resolução errada ou tela desligada.**
 As regras de monitor **não** ficam no git: `~/.config/mango/monitor.toml` é

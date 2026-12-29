@@ -45,9 +45,9 @@ free -h
 Este notebook é **AMD + UEFI + Wayland**, então ignore receitas antigas de
 ThinkPad/X11: `intel-ucode`, `xf86-video-intel`, `acpi_call-dkms`,
 `/proc/acpi/ibm/bluetooth`, `xcalib`, `compton`, `cgmanager`, `consolekit`,
-`i3-gaps`, `polybar` e `wpa_supplicant-wlp3s0` fixo. O `xf86-video-amdgpu` da
-lista de pacotes só atende ao greeter X11 do SDDM; a sessão MangoWM usa
-`mesa-dri` direto.
+`i3-gaps`, `polybar`, `sddm` e `wpa_supplicant-wlp3s0` fixo. O login usa
+`greetd` + `tuigreet` no VT 1 (sem Xorg); a sessão MangoWM usa `mesa-dri`
+direto, e Xwayland atende apps X11.
 
 ---
 
@@ -257,21 +257,22 @@ sudo reboot
    cd void-mango
    sudo sh install.sh
    ```
-4. Configure a sessão MangoWM com D-Bus e o SDDM (`setup-root-void.sh`):
+4. Configure o login `greetd` + `tuigreet` com D-Bus de sessão
+   (`setup-root-void.sh`):
    ```sh
    sudo ~/.config/scripts/setup-root-void.sh
    ```
-   Esse script cria `/usr/share/wayland-sessions/mango.desktop` com
-   `Exec=dbus-run-session -- mango` e protege o arquivo com `noextract` para
-   atualizações do `mangowc` não voltarem a `Exec=mango`.
+   Esse script escreve `/etc/greetd/config.toml` com
+   `command = "tuigreet --time --remember --cmd 'dbus-run-session -- mango'"`,
+   desabilita `agetty-tty1` (VT 1) e habilita `greetd`.
 5. Aplique os dotfiles:
    ```sh
    ./deploy.sh
    ./deploy.sh --generate
    ```
-6. Reinicie e escolha a sessão **Mango** no SDDM.
+6. Reinicie e entre pelo `tuigreet` no VT 1; o MangoWM sobe automaticamente.
 
-> Sem SDDM, inicie no tty com `dbus-run-session -- mango` (o barramento de
+> Sem greetd, inicie no tty com `dbus-run-session -- mango` (o barramento de
 > sessão é obrigatório para mako, portais, polkit e Thunar enxergar pendrives).
 
 ---

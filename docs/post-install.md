@@ -199,8 +199,8 @@ powerprofilesctl set balanced       # ou power-saver / performance
   rode `.config/scripts/wvkbd/build-ptbr.sh`.
 - **Touchpad** `FTCS0038:00 2808:0101`: `tap_to_click = 1`,
   `trackpad_disable_while_typing = 1` etc. em `.config/mango/config.toml`
-  (libinput via wlroots; sem `xf86-input-libinput` na sessão Wayland — ele só
-  serve ao greeter X11 do SDDM).
+  (libinput via wlroots; não há Xorg nem `xf86-input-libinput` no login, que é
+  `greetd` + `tuigreet` no VT 1).
 - **Monitores:** as regras são por máquina e ficam fora do git em
   `~/.config/mango/monitor.toml`. Gere com:
   ```sh
@@ -240,7 +240,23 @@ inicialização. Para uma ISO idêntica às oficiais (com `void-installer`), use
 `./mkiso.sh`. ISO de live não substitui o guia de instalação: ela só acelera o
 primeiro boot.
 
-## 9) Serviços runit e manutenção
+## 9) Login (greetd + tuigreet), serviços runit e manutenção
+
+O login padrão é `greetd` + `tuigreet` no VT 1, sem Xorg. Configuração em
+`/etc/greetd/config.toml` (`user = "_greeter"`):
+
+```toml
+[terminal]
+vt = 1
+
+[default_session]
+command = "tuigreet --time --remember --cmd 'dbus-run-session -- mango'"
+user = "_greeter"
+```
+
+Não habilite `sddm` ou `agetty-tty1` junto com `greetd` (conflito de VT/seat).
+Para depurar o login: `sudo sv status greetd`, `sudo tail -f /var/log/messages`
+(se usar socklog) ou entre num tty e rode `dbus-run-session -- mango`.
 
 A lista comentada de serviços está em `services/runit-services.txt`.
 Regras básicas:

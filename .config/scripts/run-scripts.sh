@@ -61,10 +61,10 @@ run_color() {
     "$script" || echo "run-scripts: aviso: ${name}-colors.sh falhou" >&2
 }
 
-apps=(cava cadroc sddm fastfetch kitty mango fuzzel swaylock waybar zathura telegram)
+apps=(cava cadroc fastfetch kitty mango fuzzel swaylock waybar zathura telegram)
 
-# Alguns renderizadores aproveitam o wallpaper atual (ex.: sddm-colors.sh
-# sugere o fundo da tela de login).
+# Alguns renderizadores aproveitam o wallpaper atual (ex.: cadroc-colors.sh
+# usa o fundo para calcular a paleta).
 export CADROC_WALLPAPER="$WALLPAPER"
 
 for app in "${apps[@]}"; do

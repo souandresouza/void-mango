@@ -35,7 +35,7 @@ if [[ "$CHECK_DEPS" -eq 1 ]]; then
     REQUIRED=(
         mmsg waybar mako fuzzel swaybg swayidle swaylock
         grim slurp wl-copy wl-paste cliphist jq wlr-randr rsync notify-send
-        kitty wlsunset sddm
+        kitty wlsunset tuigreet
     )
     # Opcionais (úteis, mas não bloqueiam a sessão).
     OPTIONAL=(wal magick tesseract-ocr wtype)

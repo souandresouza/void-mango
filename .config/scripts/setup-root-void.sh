@@ -6,71 +6,57 @@
 #
 # O que faz:
 #   1. troca o jogo "tesseract" pelo OCR de verdade + dados pt-BR/en
-#   2. instala o swaylock e o driver de input do Xorg (greeter do SDDM)
-#   3. configura o SDDM (greeter X11, que já está instalado)
-#   4. faz a sessão do mango subir dentro de um D-Bus de sessão
-#   5. habilita o serviço sddm no runit
+#   2. instala o swaylock (bloqueio de tela)
+#   3. configura o greetd + tuigreet para iniciar MangoWM com D-Bus de sessão
+#   4. desabilita agetty-tty1 / SDDM (conflito de VT/sessão) e habilita greetd
 #
 # É idempotente: pode rodar de novo sem problema.
 # =============================================================================
 set -eu
 
-echo "==> 1/5  pacotes"
+echo "==> 1/4  pacotes"
 # O pacote "tesseract" do Void é um JOGO e instala /usr/bin/tesseract, que
 # conflita com o OCR. Remove antes de instalar tesseract-ocr.
 if xbps-query -l | grep -q '^ii tesseract-[0-9]'; then
     xbps-remove -Ry tesseract
 fi
-xbps-install -Sy swaylock tesseract-ocr tesseract-ocr-por tesseract-ocr-eng \
-    xf86-input-libinput
+xbps-install -Sy swaylock greetd tuigreet tesseract-ocr tesseract-ocr-por tesseract-ocr-eng
 
-echo "==> 2/5  config do SDDM"
-mkdir -p /etc/sddm.conf.d
-cat > /etc/sddm.conf.d/10-local.conf <<'EOF'
-[General]
-# Greeter em X11 (Xorg já instalado); a sessão do usuário continua Wayland.
-DisplayServer=x11
-# qtvirtualkeyboard não está instalado; evita o aviso do greeter.
-InputMethod=
-Numlock=on
+echo "==> 2/4  config do greetd + tuigreet"
+# Sem dbus-run-session o mango sobe sem barramento de sessão e
+# mako/portais/polkit/Thunar não funcionam. O greetd inicia a sessão do
+# usuário diretamente (sem .desktop nem display manager X11).
+mkdir -p /etc/greetd /etc/sv/agetty-tty1
+cat > /etc/greetd/config.toml <<'EOF'
+[terminal]
+vt = 1
 
-[Theme]
-Current=elarun
+[default_session]
+command = "tuigreet --time --remember --cmd 'dbus-run-session -- mango'"
+user = "_greeter"
 EOF
 
-echo "==> 3/5  sessão do mango com D-Bus"
-# Sem isso o mango sobe sem barramento de sessão e mako/portais/polkit não
-# funcionam. dbus-run-session cria o bus e exporta DBUS_SESSION_BUS_ADDRESS
-# para o mango e todos os filhos.
-cat > /usr/share/wayland-sessions/mango.desktop <<'EOF'
-[Desktop Entry]
-Encoding=UTF-8
-Name=Mango
-DesktopNames=mango;wlroots
-Comment=mango WM
-Exec=dbus-run-session -- mango
-Icon=mango
-Type=Application
-EOF
-
-# O mango.desktop pertence ao pacote mangowc. Sem proteção, cada atualização do
-# pacote restaura "Exec=mango" e a sessão volta a subir SEM barramento D-Bus
-# (sintoma: Thunar não mostra pendrives, polkit/portais/mako quebram). O
-# noextract impede o xbps de sobrescrever o arquivo.
-mkdir -p /etc/xbps.d
-printf 'noextract=/usr/share/wayland-sessions/mango.desktop\n' \
-    > /etc/xbps.d/10-mango-session.conf
-
-echo "==> 4/5  habilita o SDDM no runit"
-if [ ! -e /var/service/sddm ]; then
-    ln -s /etc/sv/sddm /var/service/sddm
+# agetty-tty1 usa o mesmo VT 1; SDDM disputa VT/seat com o greetd.
+if [ -e /var/service/agetty-tty1 ]; then
+    rm -f /var/service/agetty-tty1
+fi
+: > /etc/sv/agetty-tty1/down
+if [ -e /var/service/sddm ]; then
+    rm -f /var/service/sddm
 fi
 
-echo "==> 5/5  conferindo"
+echo "==> 3/4  habilita o greetd no runit"
+if [ ! -e /var/service/greetd ]; then
+    ln -s /etc/sv/greetd /var/service/greetd
+fi
+
+echo "==> 4/4  conferindo"
 sv check dbus >/dev/null 2>&1 || echo "AVISO: serviço dbus não está de pé" >&2
+sv check greetd >/dev/null 2>&1 || echo "AVISO: greetd ainda não subiu; reinicie" >&2
+command -v tuigreet >/dev/null && echo "tuigreet: $(tuigreet --version 2>&1 | head -1)"
 command -v tesseract >/dev/null && tesseract --version 2>&1 | head -1
 command -v swaylock >/dev/null && echo "swaylock: $(swaylock --version 2>&1 | head -1)"
 
 echo
-echo "Pronto. Reinicie (ou faça logout) para entrar pelo SDDM."
-echo "Na tela do SDDM escolha a sessão 'Mango'."
+echo "Pronto. Reinicie para entrar pelo greetd/tuigreet no VT 1."
+echo "Entre com seu usuário e senha; o MangoWM sobe com D-Bus de sessão."

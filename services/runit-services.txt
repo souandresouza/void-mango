@@ -11,7 +11,8 @@ dbus            [setup] barramento de sistema (obrigatório para elogind/polkit)
 elogind         [setup] seat, XDG_RUNTIME_DIR, suspensão/lid/power (elogind, NÃO acpid)
 polkitd         (via pacote polkit) autorização para polkit-kde-agent/Flatpak
 udevd           (base-system) device nodes e udev
-agetty-tty1..6  (base-system) consoles virtuais; SDDM usa tty7
+agetty-tty1     DESABILITADO pelo setup: greetd usa o VT 1
+agetty-tty2..6  (base-system) consoles virtuais de fallback
 
 # --- Rede --------------------------------------------------------------------
 NetworkManager  [setup] Wi-Fi/Ethernet (padrão deste repo; alternativa: iwd)
@@ -33,9 +34,10 @@ cronie          [setup] agendamento de tarefas
 upower          info de bateria (elogind já gerencia suspensão)
 
 # --- Gráfico / session -------------------------------------------------------
-sddm            [setup, opcional] tela de login; sessão Mango via
-                /usr/share/wayland-sessions/mango.desktop (dbus-run-session -- mango)
-                configurada por ~/.config/scripts/setup-root-void.sh
+greetd          [setup] login TUI (tuigreet) no VT 1; inicia
+                dbus-run-session -- mango via /etc/greetd/config.toml
+                (configurado por ~/.config/scripts/setup-root-void.sh)
+# sddm          NÃO usar: greeter X11/Qt; disputa VT/seat com greetd
 bluetoothd      [setup] BlueZ (bluetoothctl/blueman)
 
 # --- Firewall / extras -------------------------------------------------------
