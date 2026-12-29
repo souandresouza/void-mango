@@ -33,7 +33,6 @@ slurp
 swaybg
 swayidle
 swaylock
-swaync
 ttf-opensans
 udiskie
 Waybar

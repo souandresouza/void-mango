@@ -29,7 +29,7 @@ CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}"
 CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/void-mango"
 TARGETS=(
     mango scripts fuzzel swayidle wallpapers
-    cava fastfetch kitty mako mpv swaylock swaync waybar zathura
+    cava fastfetch kitty mako mpv swaylock waybar zathura
     xdg-desktop-portal-wlr
 )
 
@@ -45,7 +45,6 @@ GENERATED=(
     mango/monitor.toml
     fuzzel/colors.ini
     waybar/colors-waybar.css
-    swaync/colors-swaync.css
     kitty/colors-kitty.conf
     swaylock/config
     zathura/zathurarc

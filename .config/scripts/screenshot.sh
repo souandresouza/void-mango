@@ -261,8 +261,7 @@ esac
 # ========= COPY =========
 wl-copy < "$FILE"
 
-# ========= FEEDBACK (SwayNC Thumbnail) =========
-# O SwayNC processa nativamente o parâmetro -i como a prévia lateral se receber o caminho absoluto.
+# ========= FEEDBACK (notificação) =========
 FILENAME=$(basename "$FILE")
 notify-send -i "$FILE" "Screenshot Capturada" "$MODE • $FILENAME"
 echo "Salvo em: $FILE"

@@ -4,7 +4,7 @@
 #
 # Só desliga o DND se foi o lock.sh que ligou: a flag auto-dnd é criada no lock
 # e removida aqui. Sem a flag, o DND está ligado porque o usuário ligou na mão
-# (SUPER,u ou o switch do painel do SwayNC) e é dele — este script não mexe.
+# (SUPER,u / makoctl) e é dele — este script não mexe.
 # Regra: DND ligado = tela travada OU ligado manualmente.
 set -u
 
