@@ -1,0 +1,52 @@
+# Serviços runit do void-mango (referência)
+# ========================================
+# No Void não há systemd: habilitar = symlink /etc/sv/<nome> -> /var/service/
+#   sudo ln -s /etc/sv/<nome> /var/service/
+#   sudo sv status /var/service/*
+# Conferir estado: sudo sv status <nome>
+# O setup-void.sh habilita os marcados com [setup].
+
+# --- Base / sessão -----------------------------------------------------------
+dbus            [setup] barramento de sistema (obrigatório para elogind/polkit)
+elogind         [setup] seat, XDG_RUNTIME_DIR, suspensão/lid/power (elogind, NÃO acpid)
+polkitd         (via pacote polkit) autorização para polkit-kde-agent/Flatpak
+udevd           (base-system) device nodes e udev
+agetty-tty1..6  (base-system) consoles virtuais; SDDM usa tty7
+
+# --- Rede --------------------------------------------------------------------
+NetworkManager  [setup] Wi-Fi/Ethernet (padrão deste repo; alternativa: iwd)
+iwd             alternativa leve a NetworkManager (NÃO habilitar os dois juntos)
+wpa_supplicant  alternativa manual com /etc/wpa_supplicant/
+dhcpcd          alternativa DHCP para live/install; evite junto com NetworkManager
+sshd            opcional (acesso remoto)
+
+# --- Áudio -------------------------------------------------------------------
+# PipeWire/WirePlumber sobem na sessão via ~/.config/scripts/audio-start.sh
+# (exec_once do MangoWM); não são serviços de sistema no runit.
+# O pacote alsa-utils fornece alsamixer; pipewire fornece pipewire-pulse.
+
+# --- Notebook / energia ------------------------------------------------------
+tlp             [setup] economia de energia (CPU, PCIe, USB, bateria BAT1)
+power-profiles-daemon  perfis balanced/power-saver/performance (powerprofilesctl)
+zramen          [setup] swap comprimido em RAM (/dev/zram0); conf: /etc/sv/zramen/conf
+cronie          [setup] agendamento de tarefas
+upower          info de bateria (elogind já gerencia suspensão)
+
+# --- Gráfico / session -------------------------------------------------------
+sddm            [setup, opcional] tela de login; sessão Mango via
+                /usr/share/wayland-sessions/mango.desktop (dbus-run-session -- mango)
+                configurada por ~/.config/scripts/setup-root-void.sh
+bluetoothd      [setup] BlueZ (bluetoothctl/blueman)
+
+# --- Firewall / extras -------------------------------------------------------
+iptables        [setup] filtro de pacotes IPv4
+nftables        alternativa moderna ao iptables (não habilitar os dois)
+socklog-unix    alternativa de logging (Void não traz syslog por padrão)
+docker          opcional (multilib/contêineres)
+
+# --- Não usar neste notebook (herança de ThinkPad/X11/2018) --------------------
+# acpid          conflita com elogind para eventos de energia/lid
+# consolekit     substituído por elogind
+# cgmanager      obsoleto
+# alsa           substituído por PipeWire na sessão
+# wpa_supplicant-wlp3s0  nome de interface fixo; usar NetworkManager ou iwd

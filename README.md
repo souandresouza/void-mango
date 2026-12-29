@@ -20,6 +20,15 @@ Este repositório une duas coisas num lugar só:
 
 ## Instalação (máquina nova)
 
+Para **instalar o Void do zero** (live USB, UEFI + LUKS2, chroot, GRUB/dracut)
+e o pós-instalação detalhado no estilo do `voidlinux-i3`, siga:
+
+- [`docs/install-from-scratch.md`](docs/install-from-scratch.md) + `install/crypt-install.sh` + `install/chroot-install.sh`
+- [`docs/post-install.md`](docs/post-install.md) (rede, VPN, Bluetooth, áudio, energia, Flatpak, ISO customizada)
+- [`void_install_guide.md`](void_install_guide.md) (resumo e referência rápida)
+
+Se o Void **já está instalado**, basta o trecho abaixo.
+
 Pré-requisito: Void Linux glibc instalado, usuário com `sudo` e internet.
 
 ```sh
@@ -72,8 +81,10 @@ void-mango/
 ├── deploy.sh               # Copia dotfiles do repo para ~/.config / ~
 ├── check.sh                # Valida scripts e dependências
 ├── void_install_pkgs.txt   # Lista limpa de pacotes XBPS
-├── void_install_guide.md   # Guia detalhado de instalação/adaptação
-├── docs/                   # Troubleshooting
+├── void_install_guide.md   # Guia de instalação/adaptação (índice)
+├── install/                # crypt-install.sh + chroot-install.sh (UEFI/LUKS2/chroot)
+├── services/               # runit-services.txt (catálogo de serviços)
+├── docs/                   # install-from-scratch.md, post-install.md, troubleshooting.md
 ├── defaults/               # Fonte versionada dos arquivos gerados de tema
 └── .config/
     ├── mango/              # Config do MangoWC (config/bind/env/rule + scripts)

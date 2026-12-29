@@ -6,10 +6,24 @@ XBPS validados para este setup.
 
 > Use ISO **x86_64 glibc** do Void Linux (não musl).
 
+Para o procedimento completo, no mesmo nível de detalhe de um `voidlinux-i3`,
+veja:
+
+- [`docs/install-from-scratch.md`](docs/install-from-scratch.md) — live USB,
+  particionamento UEFI + LUKS2 (`install/crypt-install.sh`), chroot
+  (`install/chroot-install.sh`), GRUB/dracut, primeiro boot, checklist.
+- [`docs/post-install.md`](docs/post-install.md) — Wi-Fi RTL8822CE, VPN,
+  Bluetooth, PipeWire, energia/brilho/touchpad, Flatpak, ISO customizada,
+  serviços runit e manutenção.
+- [`services/runit-services.txt`](services/runit-services.txt) — catálogo dos
+  serviços do setup.
+- [`docs/troubleshooting.md`](docs/troubleshooting.md) — solução de problemas.
+
 ## 1) O que este repo contém
 
 - `void_install_pkgs.txt`: lista limpa para `xbps-install`.
 - `setup-void.sh`: pós-instalação idempotente (serviços runit, grupos, sudo, PipeWire, multilib, mkinitcpio opcional).
+- `install/`: scripts de instalação do zero (UEFI + LUKS2 + chroot, não executados automaticamente).
 - `.config/` + `defaults/` + `deploy.sh`: dotfiles do MangoWC/Wayland.
 
 ## 2) Instalação base (resumo)
@@ -79,10 +93,8 @@ sudo ln -s /usr/share/examples/wireplumber/10-wireplumber.conf /etc/pipewire/pip
 sudo ln -s /usr/share/examples/pipewire/20-pipewire-pulse.conf /etc/pipewire/pipewire.conf.d/
 ```
 
-No autostart do compositor (Sway/MangoWC):
-```conf
-exec pipewire
-```
+Na sessão, o PipeWire é subido por `~/.config/scripts/audio-start.sh`, chamado
+no `exec_once` de `.config/mango/config.toml` (idempotente; sem systemd).
 
 Teste:
 ```sh

@@ -78,11 +78,11 @@ case "$ELOGIND_CHOICE" in
 esac
 
 # ---------------------------------------------------------------- serviços do dia a dia
-for SVC in NetworkManager bluetoothd cronied tlp zramen iptables; do
+for SVC in NetworkManager bluetoothd cronie tlp zramen iptables; do
     enable_svc "$SVC"
 done
-if [ -L /var/service/zramen ] && [ ! -e /etc/zramen.conf ]; then
-    warn "zramen habilitado mas /etc/zramen.conf não existe — crie-o antes de rebootar"
+if [ -L /var/service/zramen ] && [ ! -f /etc/sv/zramen/conf ]; then
+    warn "conf do zramen ausente em /etc/sv/zramen/conf — ajuste antes de rebootar"
 fi
 
 printf '[void] Habilitar SDDM (login gráfico)? [s/N] '
@@ -90,20 +90,36 @@ read -r SDDM_CHOICE || SDDM_CHOICE="n"
 case "$SDDM_CHOICE" in
     s|S|sim|SIM|Sim|yes|y|Y)
         enable_svc sddm
-        mkdir -p /usr/share/xsessions
-        if [ ! -e /usr/share/xsessions/sway.desktop ]; then
-            cat > /usr/share/xsessions/sway.desktop <<'EOF'
+        mkdir -p /usr/share/wayland-sessions /etc/sddm.conf.d /etc/xbps.d
+        cat > /usr/share/wayland-sessions/mango.desktop <<'EOF'
 [Desktop Entry]
-Name=Sway
-Comment=An i3-compatible Wayland compositor
-Exec=sway
+Encoding=UTF-8
+Name=Mango
+DesktopNames=mango;wlroots
+Comment=mango WM
+Exec=dbus-run-session -- mango
+Icon=mango
 Type=Application
 EOF
-            log "sessão sway.desktop criada"
+        # O pacote mangowc traz Exec=mango; sem noextract a atualização remove
+        # o dbus-run-session e quebra mako/portais/polkit na sessão.
+        printf 'noextract=/usr/share/wayland-sessions/mango.desktop\n' \
+            > /etc/xbps.d/10-mango-session.conf
+        if [ ! -e /etc/sddm.conf.d/10-local.conf ]; then
+            cat > /etc/sddm.conf.d/10-local.conf <<'EOF'
+[General]
+DisplayServer=x11
+InputMethod=
+Numlock=on
+
+[Theme]
+Current=elarun
+EOF
         fi
+        log "sessão Mango criada (dbus-run-session -- mango) e protegida contra sobrescrita"
         ;;
     *)
-        log "SDDM não habilitado (inicie o sway no tty com: dbus-run-session -- sway)"
+        log "SDDM não habilitado (inicie o mango no tty com: dbus-run-session -- mango)"
         ;;
 esac
 
@@ -149,26 +165,15 @@ if command -v xbps-query >/dev/null 2>&1 && xbps-query -R pipewire >/dev/null 2>
     link_cfg /usr/share/examples/wireplumber/10-wireplumber.conf "$PW_DIR/10-wireplumber.conf"
     link_cfg /usr/share/examples/pipewire/20-pipewire-pulse.conf "$PW_DIR/20-pipewire-pulse.conf"
 
-    USER_CFG="$USER_HOME/.config/sway/config"
-    if [ -f "$USER_CFG" ]; then
-        if grep -q '^exec pipewire' "$USER_CFG"; then
-            log "pipewire já está no config do sway"
-        else
-            printf '[void] Adicionar "exec pipewire" ao %s? [s/N] ' "$USER_CFG"
-            read -r PW_AUTOSTART || PW_AUTOSTART="n"
-            case "$PW_AUTOSTART" in
-                s|S|sim|SIM|Sim|yes|y|Y)
-                    printf '\nexec pipewire\n' >> "$USER_CFG"
-                    chown "$USER_NAME" "$USER_CFG"
-                    log "exec pipewire adicionado"
-                    ;;
-                *) log "adicione manualmente: exec pipewire" ;;
-            esac
-        fi
+    # No Void (sem systemd) o PipeWire sobe na sessão via exec_once do mango:
+    # ~/.config/scripts/audio-start.sh (idempotente; não depende de serviço runit).
+    AUDIO_START="$USER_HOME/.config/scripts/audio-start.sh"
+    if [ -f "$AUDIO_START" ]; then
+        log "autostart do áudio presente: $AUDIO_START (via exec_once do mango)"
     else
-        warn "$USER_CFG não encontrado — adicione 'exec pipewire' ao seu compositor"
+        warn "$AUDIO_START não encontrado — aplique os dotfiles com ./deploy.sh"
     fi
-    log "teste com: wpctl status  /  pactl info"
+    log "teste na sessão com: wpctl status  /  pactl info"
 else
     warn "pipewire não está instalado; rode: xbps-install -S pipewire"
 fi
