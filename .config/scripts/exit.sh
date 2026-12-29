@@ -5,21 +5,21 @@ set -euo pipefail
 
 lock_cmd="$HOME/.config/scripts/lock.sh"
 
-# Opções do fuzzel
-conf=(-dmenu -i -no-sort -only-match)
+# Opções do fuzzel (dmenu; --no-sort preserva a ordem do menu)
+conf=(--dmenu --no-sort --minimal-lines)
 options="🔒  Bloquear
 ⏸  Suspender
 ⏏  Sair
 🔄  Reiniciar
 ⏻  Desligar"
 
-sel_option=$(printf '%s\n' "$options" | fuzzel "${conf[@]}" -lines 5 -p "Seleciona uma opção:")
+sel_option=$(printf '%s\n' "$options" | fuzzel "${conf[@]}" --lines 5 --prompt='Seleciona uma opção: ') || exit 0
 
 if [[ -n ${sel_option:-} ]]; then
     action=$(echo "$sel_option" | awk '{print $NF}')
 
     confirm=$(printf '%s\n' "Não - cancelar" "Sim - confirmar" | \
-        fuzzel "${conf[@]}" -lines 2 -p "Confirmar $action ?" | awk '{print $1}')
+        fuzzel "${conf[@]}" --lines 2 --prompt="Confirmar $action ? " | awk '{print $1}') || exit 0
 
     if [[ ${confirm:-} == "Sim" ]]; then
         case $action in

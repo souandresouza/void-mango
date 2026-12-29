@@ -9,12 +9,4 @@
 # Configurado em ~/.config/xdg-desktop-portal-wlr/config.
 set -u
 
-# Se um fuzzel anterior foi morto à força, o pidfile fica órfão e o próximo
-# seletor se recusa a abrir ("Fuzzel already running?"). Remove só se o PID
-# não existir mais.
-pidfile="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/fuzzel.pid"
-if [[ -f "$pidfile" ]] && ! kill -0 "$(cat "$pidfile" 2>/dev/null)" 2>/dev/null; then
-    rm -f "$pidfile"
-fi
-
-grep '^Monitor: ' | fuzzel -dmenu -i -no-sort -p 'Monitor para gravar:'
+grep '^Monitor: ' | fuzzel --dmenu --no-sort --prompt='Monitor para gravar: '

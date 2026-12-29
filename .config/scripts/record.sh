@@ -197,14 +197,14 @@ pick_output() {
     (( ${#outs[@]} > 1 )) || return 0
 
     local out
-    out=$(printf '%s\n' "${outs[@]}" | fuzzel -dmenu -i -no-sort -only-match -p "Selecionar Monitor:")
+    out=$(printf '%s\n' "${outs[@]}" | fuzzel --dmenu --no-sort --minimal-lines --prompt='Selecionar Monitor: ') || exit 0
     if [ -z "$out" ]; then exit 0; fi
     REC_OPTS="$REC_OPTS -o $out"
 }
 
 start_recording() {
     options="󰑊 Somente Som\n󰍬 Microfone e Som\n󰔊 Sem Som"
-    chosen=$(echo -e "$options" | fuzzel -dmenu -i -no-sort -only-match -p "Selecionar Modo:")
+    chosen=$(echo -e "$options" | fuzzel --dmenu --no-sort --minimal-lines --prompt='Selecionar Modo: ') || exit 0
     if [ -z "$chosen" ]; then exit 0; fi
 
     pick_output
@@ -232,7 +232,7 @@ start_recording() {
             ;;
         *"Microfone e Som"|*"Micro and Sound")
             # Filter for physical mics only
-            AUDIO_DEVICE=$(pactl list short sources | awk '{print $2}' | grep -viE '\.monitor$' | fuzzel -dmenu -i -no-sort -only-match -p "Selecionar Microfone/Fonte:")
+            AUDIO_DEVICE=$(pactl list short sources | awk '{print $2}' | grep -viE '\.monitor$' | fuzzel --dmenu --no-sort --prompt='Selecionar Microfone/Fonte: ') || exit 0
             if [ -z "$AUDIO_DEVICE" ]; then exit 0; fi
 
             lock_pipewire_rate
@@ -293,9 +293,9 @@ GPU_OPTS=${GPU_OPTS:-"-w portal -restore-portal-session yes -f 60 -q ultra -a de
 gpu_recording_active() { pgrep -x gpu-screen-reco >/dev/null; }
 
 gpu_stop_recording() {
-    # Se a gravação for parada com o seletor do portal aberto, o fuzzel fica
-    # órfão e o próximo seletor se recusa a abrir ("Fuzzel already running?").
-    pkill -f 'fuzzel -dmenu.*Monitor para gravar:' 2>/dev/null
+    # Se a gravação for parada com o seletor do portal aberto, mata o fuzzel
+    # órfão para liberar o VT/layer antes da próxima gravação.
+    pkill -f 'fuzzel.*Monitor para gravar' 2>/dev/null
     pkill -x gpu-screen-reco
     sleep 0.5
     notify-send "Recording" "Gravação salva em $GPU_RECORD_DIR" -t 3000

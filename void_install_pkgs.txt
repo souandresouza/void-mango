@@ -40,6 +40,7 @@ fastfetch
 ffmpegthumbnailer
 file-roller
 firefox
+fuzzel
 fsarchiver
 fzf
 geoclue2
@@ -126,8 +127,6 @@ qt6-multimedia
 qt6ct
 rclone
 ripgrep
-fuzzel
-fuzzel-emoji
 rsync
 rust
 satty

@@ -43,7 +43,7 @@ HOME_FILES=(.bashrc)
 GENERATED=(
     mango/theme.toml
     mango/monitor.toml
-    fuzzel/colors.rasi
+    fuzzel/colors.ini
     waybar/colors-waybar.css
     swaync/colors-swaync.css
     kitty/colors-kitty.conf

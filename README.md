@@ -128,7 +128,7 @@ A fonte fica em `defaults/` e o `deploy.sh`:
 
 Gerados assim: `mango/theme.toml`, `mango/monitor.toml`,
 `waybar/colors-waybar.css`, `swaync/colors-swaync.css`,
-`fuzzel/colors.rasi`, `kitty/colors-kitty.conf`, `swaylock/config`,
+`fuzzel/colors.ini`, `kitty/colors-kitty.conf`, `swaylock/config`,
 `zathura/zathurarc` e `cava/themes/colors`.
 
 ## Tema do Telegram
@@ -192,6 +192,7 @@ mmsg dispatch reload_config
 | `SUPER+E` | Thunar |
 | `SUPER+B` | Firefox |
 | `SUPER+Space` | Fuzzel (launcher) |
+| `SUPER+U` | Seletor de emoji (fuzzel + wtype) |
 | `SUPER+L` | Bloquear a tela |
 | `SUPER+R` | Recarregar config do MangoWC |
 | `SUPER+P` | Recarregar Waybar |

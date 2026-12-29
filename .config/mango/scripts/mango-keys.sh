@@ -16,4 +16,4 @@ awk '
         sub(/"[[:space:]]*$/, "", line)
         if (line != "") print "[" section "]  " line
     }
-' "$HOME/.config/mango/bind.toml" | fuzzel -dmenu -i -no-sort -p " Atalhos " -lines 30
+' "$HOME/.config/mango/bind.toml" | fuzzel --dmenu --no-sort --prompt='Atalhos > ' --lines 30

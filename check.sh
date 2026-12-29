@@ -35,10 +35,10 @@ if [[ "$CHECK_DEPS" -eq 1 ]]; then
     REQUIRED=(
         mmsg waybar mako fuzzel swaybg swayidle swaylock
         grim slurp wl-copy wl-paste cliphist jq wlr-randr rsync notify-send
-        kitty wlsunset tuigreet
+        kitty wlsunset tuigreet wtype
     )
     # Opcionais (úteis, mas não bloqueiam a sessão).
-    OPTIONAL=(wal magick tesseract-ocr wtype)
+    OPTIONAL=(wal magick tesseract-ocr)
 
     printf 'Dependências obrigatórias:\n'
     for cmd in "${REQUIRED[@]}"; do
