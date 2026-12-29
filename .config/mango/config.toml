@@ -143,6 +143,7 @@ exec_once = [
     "mako",
     "~/.config/scripts/idle_start.sh",
     "~/.config/scripts/cliphist-start.sh",
+    "~/.config/scripts/user-dirs-ptbr.sh",
     "/usr/bin/xdg-user-dirs-update",
     "~/.config/scripts/random-wallpaper.sh --restore",
     "/usr/libexec/xdg-desktop-portal-wlr",

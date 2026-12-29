@@ -289,6 +289,12 @@ Sem greetd, inicie no tty com `dbus-run-session -- mango`.
 
 - Serviços: `ln -s /etc/sv/<nome> /var/service/` (sem systemd). Energia/sessão via `loginctl` (elogind).
 - PipeWire: habilitado por symlinks em `/etc/pipewire/pipewire.conf.d/` (WirePlumber + PulseAudio).
+- Pastas XDG em pt_BR: o `xdg-user-dirs-update` do Void procura traduções em
+  `/usr/local/share/locale`, mas o pacote instala em `/usr/share/locale`, e por
+  isso gera nomes em inglês mesmo com `LANG=pt_BR.UTF-8`. O script
+  `~/.config/scripts/user-dirs-ptbr.sh` (exec_once, antes do update) mantém
+  `user-dirs.dirs`/`user-dirs.locale` em pt_BR e cria as pastas; sem `--force`,
+  o update preserva esses caminhos.
 - O pacote da barra é `Waybar` (W maiúsculo); o binário é `waybar`.
 - Para apps fora dos repos: use `xbps-src`, Flatpak ou binário manual.
 
