@@ -187,6 +187,8 @@ if command -v xbps-query >/dev/null 2>&1 && xbps-query -R pipewire >/dev/null 2>
 
     # No Void (sem systemd) o PipeWire sobe na sessão via exec_once do mango:
     # ~/.config/scripts/audio-start.sh (idempotente; não depende de serviço runit).
+    # WirePlumber e pipewire-pulse já são lançados pelo próprio PipeWire através
+    # dos symlinks acima; o audio-start.sh não deve iniciá-los novamente.
     AUDIO_START="$USER_HOME/.config/scripts/audio-start.sh"
     if [ -f "$AUDIO_START" ]; then
         log "autostart do áudio presente: $AUDIO_START (via exec_once do mango)"

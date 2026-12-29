@@ -22,8 +22,11 @@ dhcpcd          alternativa DHCP para live/install; evite junto com NetworkManag
 sshd            opcional (acesso remoto)
 
 # --- Áudio -------------------------------------------------------------------
-# PipeWire/WirePlumber sobem na sessão via ~/.config/scripts/audio-start.sh
-# (exec_once do MangoWM); não são serviços de sistema no runit.
+# PipeWire sobe na sessão via ~/.config/scripts/audio-start.sh (exec_once do
+# MangoWM); WirePlumber e pipewire-pulse são iniciados pelo próprio PipeWire
+# via /etc/pipewire/pipewire.conf.d/ — não iniciá-los também no audio-start.sh,
+# sob pena de dois WirePlumber concorrentes e perda dos dispositivos de áudio.
+# Não são serviços de sistema no runit.
 # O pacote alsa-utils fornece alsamixer; pipewire fornece pipewire-pulse.
 
 # --- Notebook / energia ------------------------------------------------------
