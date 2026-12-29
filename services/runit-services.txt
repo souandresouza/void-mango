@@ -4,7 +4,7 @@
 #   sudo ln -s /etc/sv/<nome> /var/service/
 #   sudo sv status /var/service/*
 # Conferir estado: sudo sv status <nome>
-# O setup-void.sh habilita os marcados com [setup].
+# O install.sh / setup-void.sh habilita os marcados com [setup].
 
 # --- Base / sessão -----------------------------------------------------------
 dbus            [setup] barramento de sistema (obrigatório para elogind/polkit)

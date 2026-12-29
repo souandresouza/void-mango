@@ -2,7 +2,7 @@
 
 Guia passo a passo para sair de uma máquina vazia até a sessão Wayland do
 MangoWM, no mesmo nível de detalhamento de um `voidlinux-i3`, mas com
-**UEFI + LUKS2 + runit + MangoWM** em vez de BIOS/i3/X11.
+**UEFI + NVMe + Btrfs (LUKS2 opcional) + runit + MangoWM** em vez de BIOS/i3/X11.
 
 > Este guia é documentação e scripts de referência. **Nada é executado
 > automaticamente.** Revise cada comando antes de rodar, especialmente os de
@@ -18,7 +18,7 @@ Perfil validado neste notebook (confira na sua máquina com os comandos abaixo):
 | CPU | AMD Ryzen 5 7520U (4 núcleos / 8 threads, Mendocino) |
 | GPU | AMD Radeon 610M (integrada, `amdgpu`) |
 | Memória | 5,5 GiB RAM (swap via `zramen`) |
-| Armazenamento | NVMe `SSSTC CL4-4D256-Q62` (~238 GiB, `/dev/nvme0n1`) |
+| Armazenamento | NVMe `SSSTC CL4-4D256-Q62` (~238 GiB, `/dev/nvme0n1`), Btrfs `@` (LUKS2 opcional) |
 | Tela interna | eDP-1 `1366x768@60` |
 | HDMI | HDMI-A-1 até `1920x1080@100` |
 | Wi-Fi | Realtek RTL8822CE 802.11ac PCIe |
@@ -75,27 +75,31 @@ direto, e Xwayland atende apps X11.
 
 ---
 
-## 1) Particionar + LUKS2 (`crypt-install.sh`)
+## 1) Particionar NVMe + Btrfs (`disk-install.sh`)
 
-O script `install/crypt-install.sh` executa exatamente os passos abaixo com
-confirmação explícita. Layout usado:
+O script `install/disk-install.sh` executa exatamente os passos abaixo com
+confirmação explícita. **Padrão:** NVMe único detectado, `FS=btrfs`, sem
+criptografia (`ENCRYPT=0`). Layout usado:
 
 | Partição | Tamanho | Tipo | Conteúdo |
 | --- | --- | --- | --- |
 | `/dev/nvme0n1p1` | 512 MiB | EFI System (`ef00`) | FAT32 montada em `/boot/efi` |
-| `/dev/nvme0n1p2` | restante | Linux (`8300`) | LUKS2 → `/` (ext4 ou Btrfs) |
+| `/dev/nvme0n1p2` | restante | Linux (`8300`) | Btrfs (`@`) — opcionalmente dentro de LUKS2 |
 
 Sem partição swap dedicada: em 5,5 GiB de RAM e SSD, o `zramen` comprime o
-swap em RAM e evita desgaste do NVMe. Com `FS=btrfs`, o script cria o subvolume
-`@` e monta com `subvol=@` (fstab gerado de acordo), permitindo snapshots.
+swap em RAM e evita desgaste do NVMe. O script cria o subvolume `@`, monta com
+`subvol=@,noatime` e o `chroot-install.sh` gera o fstab correspondente,
+permitindo snapshots.
 
 ```sh
-export DEVICE=/dev/nvme0n1
-export LUKS_NAME=cryptroot
-sudo sh install/crypt-install.sh
+# Padrão: NVMe + Btrfs, sem criptografia
+DEVICE=/dev/nvme0n1 sudo sh install/disk-install.sh
+
+# Com criptografia LUKS2 opcional (ou o atalho legado install/crypt-install.sh)
+DEVICE=/dev/nvme0n1 ENCRYPT=1 sudo sh install/disk-install.sh
 ```
 
-Ou manualmente:
+Ou manualmente (sem criptografia):
 
 ```sh
 DEVICE=/dev/nvme0n1
@@ -104,24 +108,31 @@ sgdisk -n 1:0:+512M -t 1:ef00 -c 1:EFI "$DEVICE"
 sgdisk -n 2:0:0     -t 2:8300 -c 2:VOID "$DEVICE"
 partprobe "$DEVICE"
 
-cryptsetup luksFormat --type luks2 --pbkdf pbkdf2 "${DEVICE}p2"
-cryptsetup luksOpen "${DEVICE}p2" cryptroot
-
 mkfs.vfat -F32 -n EFI "${DEVICE}p1"
-mkfs.ext4 -L voidroot /dev/mapper/cryptroot
-
-mount /dev/mapper/cryptroot /mnt
+mkfs.btrfs -L voidroot "${DEVICE}p2"
+mount "${DEVICE}p2" /mnt
+btrfs subvolume create /mnt/@
+umount /mnt
+mount -o subvol=@,noatime "${DEVICE}p2" /mnt
 mkdir -p /mnt/boot/efi
 mount "${DEVICE}p1" /mnt/boot/efi
 ```
 
-> **Por que `--pbkdf pbkdf2`?** O GRUB (quando usa `GRUB_ENABLE_CRYPTODISK=y`
-> para ler kernel/initramfs dentro do LUKS) nem sempre suporta ARGON2 do LUKS2.
-> Com PBKDF2 o GRUB abre a partição sem erro "no cryptodisk module can unlock".
-> Se preferir manter `/boot` descriptografado fora do LUKS, pode usar ARGON2id
-> e deixar `GRUB_ENABLE_CRYPTODISK=n`.
+Para habilitar LUKS2 manualmente, antes do `mkfs.btrfs`:
 
-### Keyfile opcional (estilo `voidlinux-i3`)
+```sh
+cryptsetup luksFormat --type luks2 --pbkdf pbkdf2 "${DEVICE}p2"
+cryptsetup luksOpen "${DEVICE}p2" cryptroot
+# use /dev/mapper/cryptroot no lugar de "${DEVICE}p2" nos comandos seguintes
+```
+
+> **Por que `--pbkdf pbkdf2`?** Só se aplica quando `ENCRYPT=1`: o GRUB (quando
+> usa `GRUB_ENABLE_CRYPTODISK=y` para ler kernel/initramfs dentro do LUKS) nem
+> sempre suporta ARGON2 do LUKS2. Com PBKDF2 o GRUB abre a partição sem erro
+> "no cryptodisk module can unlock". Se preferir manter `/boot` descriptografado
+> fora do LUKS, pode usar ARGON2id e deixar `GRUB_ENABLE_CRYPTODISK=n`.
+
+### Keyfile opcional (somente com `ENCRYPT=1`)
 
 Para não digitar a passphrase duas vezes (GRUB + dracut), o repo de referência
 usa um keyfile dentro do initramfs:
@@ -149,7 +160,9 @@ Se preferir, mantenha só a passphrase.
 ## 2) Instalar a base no chroot (`chroot-install.sh`)
 
 O script `install/chroot-install.sh` automatiza esta etapa assumindo `/mnt`
-montado. Equivalente moderno ao `chroot-install` + `step-1` do `voidlinux-i3`.
+montado, e detecta sozinho se `/` está em LUKS2 (`/dev/mapper/cryptroot`) para
+gerar `/etc/crypttab` e a linha do kernel do GRUB. Equivalente moderno ao
+`chroot-install` + `step-1` do `voidlinux-i3`.
 
 ```sh
 sudo sh install/chroot-install.sh
@@ -168,20 +181,20 @@ for d in dev proc sys; do sudo mount --rbind "/$d" "/mnt/$d"; done
 sudo chroot /mnt /bin/bash
 ```
 
-Dentro do chroot:
+Dentro do chroot (exemplo com Btrfs; se `ENCRYPT=1`, use
+`/dev/mapper/cryptroot` como `ROOT_DEV` e configure `/etc/crypttab` + GRUB
+conforme a etapa 3):
 
 ```sh
-# por UUID (não use /dev/nvme0n1p2 fixo); atenção: são UUIDs diferentes
-ROOT_UUID=$(blkid -s UUID -o value /dev/mapper/cryptroot)  # filesystem de /
-LUKS_UUID=$(blkid -s UUID -o value /dev/nvme0n1p2)        # container LUKS2
+# por UUID (não use /dev/nvme0n1p2 fixo)
+ROOT_DEV=/dev/nvme0n1p2                       # ou /dev/mapper/cryptroot
+ROOT_UUID=$(blkid -s UUID -o value "$ROOT_DEV")  # filesystem Btrfs de /
 EFI_UUID=$(blkid -s UUID -o value /dev/nvme0n1p1)
 
 cat > /etc/fstab <<EOF
-UUID=$ROOT_UUID  /          ext4  defaults,noatime  0 1
-UUID=$EFI_UUID   /boot/efi  vfat  defaults,noatime  0 2
+UUID=$ROOT_UUID  /          btrfs  defaults,noatime,subvol=@  0 1
+UUID=$EFI_UUID   /boot/efi  vfat   defaults,noatime           0 2
 EOF
-
-echo "cryptroot UUID=$LUKS_UUID none luks,discard" > /etc/crypttab
 
 cat > /etc/rc.conf <<EOF
 KEYMAP=br-abnt2
@@ -201,14 +214,22 @@ passwd andre
 
 ---
 
-## 3) Bootloader + initramfs (`step-3` / `step-4`)
+## 3) Bootloader + initramfs
 
-GRUB UEFI com `/boot` dentro do LUKS:
+GRUB UEFI — sem criptografia (padrão) ou com `/boot` dentro do LUKS
+(`ENCRYPT=1`):
 
 ```sh
-cat > /etc/default/grub <<EOF
+# padrão (sem criptografia): GRUB_CMDLINE_LINUX="" e GRUB_ENABLE_CRYPTODISK=n
+# com LUKS2:
+LUKS_UUID=$(blkid -s UUID -o value /dev/nvme0n1p2)
+echo "cryptroot UUID=$LUKS_UUID none luks,discard" > /etc/crypttab
 GRUB_CMDLINE_LINUX="rd.luks.uuid=$LUKS_UUID rd.luks.allow-discards"
 GRUB_ENABLE_CRYPTODISK=y
+
+cat > /etc/default/grub <<EOF
+GRUB_CMDLINE_LINUX="$GRUB_CMDLINE_LINUX"
+GRUB_ENABLE_CRYPTODISK=$GRUB_ENABLE_CRYPTODISK
 GRUB_CMDLINE_LINUX_DEFAULT="loglevel=4 quiet"
 GRUB_TIMEOUT=3
 EOF
@@ -218,25 +239,24 @@ grub-install --target=x86_64-efi --efi-directory=/boot/efi \
 grub-mkconfig -o /boot/grub/grub.cfg
 ```
 
-Regenere o initramfs para o kernel instalado (e configure o dracut para
-incluir o módulo de criptografia se necessário):
+Regenere o initramfs com os drivers da máquina (Btrfs + AMDGPU):
 
 ```sh
-echo 'add_drivers+=" amdgpu "' > /etc/dracut.conf.d/10-amdgpu.conf
+echo 'add_drivers+=" amdgpu btrfs "' > /etc/dracut.conf.d/10-drivers.conf
 xbps-reconfigure -fa
 ```
 
-> Alternativa: **Limine** (`xbps-install -S limine`) com UKI/EFI direto evita a
-> limitação do GRUB com LUKS2+ARGON2 e a digitação dupla de passphrase. Se
-> usar Limine, ajuste `/etc/limine-entry-tool.sh` / `limine.cfg` conforme a
-> documentação do Void.
+> Alternativa **somente com `ENCRYPT=1`**: **Limine** (`xbps-install -S limine`)
+> com UKI/EFI direto evita a limitação do GRUB com LUKS2+ARGON2 e a digitação
+> dupla de passphrase. Ajuste `/etc/limine-entry-tool.sh` / `limine.cfg`
+> conforme a documentação do Void.
 
-Saia do chroot, desmonte e reinicie:
+Saia do chroot, desmonte e reinicie (pule `luksClose` se não usou criptografia):
 
 ```sh
 exit
 sudo umount -R /mnt
-sudo cryptsetup luksClose cryptroot
+sudo cryptsetup luksClose cryptroot   # somente se ENCRYPT=1
 sudo reboot
 ```
 
@@ -250,27 +270,24 @@ sudo reboot
    sudo xbps-install -Su
    ```
    Se `xbps` foi atualizado, rode de novo até não restar nada.
-3. Clone e rode o instalador do repo (pacotes XBPS + serviços runit + grupos +
-   Pipewire):
+3. Clone e rode o instalador do repo — nível **obrigatório** (`base`,
+   `hardware`, `desktop`, `audio`) + serviços runit, grupos, greetd e PipeWire:
    ```sh
    git clone https://github.com/souandresouza/void-mango.git
    cd void-mango
-   sudo sh install.sh
+   sudo ./install.sh -y
    ```
-4. Configure o login `greetd` + `tuigreet` com D-Bus de sessão
-   (`setup-root-void.sh`):
-   ```sh
-   sudo ~/.config/scripts/setup-root-void.sh
-   ```
-   Esse script escreve `/etc/greetd/config.toml` com
+   Para incluir também o nível **opcional** (`applications`, `development`,
+   `optional`): `sudo ./install.sh -y --extras`.
+   O `install.sh` já configura `/etc/greetd/config.toml` com
    `command = "tuigreet --time --remember --cmd 'dbus-run-session -- mango'"`,
-   desabilita `agetty-tty1` (VT 1) e habilita `greetd`.
-5. Aplique os dotfiles:
+   desabilita `agetty-tty1`/`sddm` e habilita `greetd` — não é preciso rodar
+   `setup-root-void.sh`.
+4. Aplique os dotfiles:
    ```sh
-   ./deploy.sh
    ./deploy.sh --generate
    ```
-6. Reinicie e entre pelo `tuigreet` no VT 1; o MangoWM sobe automaticamente.
+5. Reinicie e entre pelo `tuigreet` no VT 1; o MangoWM sobe automaticamente.
 
 > Sem greetd, inicie no tty com `dbus-run-session -- mango` (o barramento de
 > sessão é obrigatório para mako, portais, polkit e Thunar enxergar pendrives).
@@ -280,8 +297,10 @@ sudo reboot
 ## 5) Checklist de verificação
 
 ```sh
-# hardware e firmware
+# hardware, Btrfs e firmware
 lspci -k | grep -A3 -iE 'vga|network'
+findmnt -no FSTYPE,OPTIONS /             # btrfs, subvol=@
+btrfs subvolume list /                   # @ presente
 brightnessctl info                       # Device amdgpu_bl1, 65535
 cat /sys/class/backlight/amdgpu_bl1/max_brightness
 
@@ -301,6 +320,7 @@ swapon --show                            # /dev/zram0 criado pelo zramen
 
 # repo
 ./check.sh --all
+./maintain.sh missing
 ```
 
 Se algo falhar, veja `docs/post-install.md` (rede, áudio, Bluetooth, energia,

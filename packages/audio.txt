@@ -1,0 +1,19 @@
+# PipeWire/WirePlumber, ALSA, Bluetooth, GStreamer e ferramentas de áudio.
+# Instalar sempre (categoria padrão).
+alsa-pipewire
+alsa-plugins
+alsa-utils
+blueman
+bluez
+cava
+gst-libav
+gst-plugins-bad1
+gst-plugins-base1
+gst-plugins-good1
+gstreamer1-pipewire
+libpulseaudio
+libspa-bluetooth
+pavucontrol
+pipewire
+playerctl
+wireplumber

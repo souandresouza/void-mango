@@ -6,8 +6,8 @@ Swaylock, Swayidle, Fuzzel, Kitty e os scripts de apoio do dia a dia.
 
 Este repositório une duas coisas num lugar só:
 
-- **instalação do sistema** — pacotes XBPS, serviços runit, grupos, PipeWire e
-  ajustes pós-instalação (`install.sh` / `setup-void.sh`);
+- **instalação do sistema** — pacotes XBPS por categoria (`packages/`), serviços
+  runit, grupos, PipeWire e ajustes pós-instalação (`install.sh` / `setup-void.sh`);
 - **dotfiles do ambiente** — configs e scripts do MangoWC/Wayland (`.config/`,
   `defaults/`, `deploy.sh`).
 
@@ -23,32 +23,41 @@ Este repositório une duas coisas num lugar só:
 Para **instalar o Void do zero** (live USB, UEFI + LUKS2, chroot, GRUB/dracut)
 e o pós-instalação detalhado no estilo do `voidlinux-i3`, siga:
 
-- [`docs/install-from-scratch.md`](docs/install-from-scratch.md) + `install/crypt-install.sh` + `install/chroot-install.sh`
+- [`docs/install-from-scratch.md`](docs/install-from-scratch.md) + `install/disk-install.sh` (NVMe + Btrfs, LUKS2 opcional) + `install/chroot-install.sh`
 - [`docs/post-install.md`](docs/post-install.md) (rede, VPN, Bluetooth, áudio, energia, Flatpak, ISO customizada)
 - [`void_install_guide.md`](void_install_guide.md) (resumo e referência rápida)
 
-Se o Void **já está instalado**, basta o trecho abaixo.
+Se o Void **já está instalado**, basta **um comando** (clona/atualiza, instala
+pacotes e configura o sistema; `-y` aceita os padrões sem perguntar):
+
+```sh
+sh -c "$(curl -fsSL https://raw.githubusercontent.com/souandresouza/void-mango/main/bootstrap.sh)" -s -- -y
+```
+
+Ou, com o repo já clonado:
+
+```sh
+sudo ./install.sh -y
+./deploy.sh --generate   # aplica os dotfiles e gera as cores do wallpaper
+```
 
 Pré-requisito: Void Linux glibc instalado, usuário com `sudo` e internet.
 
-```sh
-# 1) Clonar
-git clone https://github.com/souandresouza/void-mango.git
-cd void-mango
+O instalador trabalha com **dois níveis** sobre as 7 listas de `packages/`:
 
-# 2) Instalar pacotes + configurar serviços/grupos/pipewire (pergunta antes de cada etapa)
-sudo sh install.sh
+| Nível | Listas | Como ativar |
+| :--- | :--- | :--- |
+| **Obrigatórias** (padrão) | `base`, `hardware`, `desktop`, `audio` | padrão do `install.sh` / `maintain.sh install` |
+| **Opcionais** | `applications`, `development`, `optional` (utilitários extras) | `install.sh --extras` ou `maintain.sh install extras` |
 
-# 3) Copiar as configs para ~/.config
-./deploy.sh
-./deploy.sh --generate   # opcional: gera as cores a partir do wallpaper
-```
+Outras opções do instalador (`install.sh`, repassadas pelo `bootstrap.sh`):
 
-Ou em um passo (clona e roda o instalador):
-
-```sh
-sh -c "$(curl -fsSL https://raw.githubusercontent.com/souandresouza/void-mango/main/bootstrap.sh)"
-```
+| Opção | Efeito |
+| :--- | :--- |
+| `-y`, `--yes` | Aceita os padrões sem perguntar (instalação não interativa) |
+| `--extras` | Instala também o nível opcional (todas as 7 listas) |
+| `--packages base,audio` | Escolhe categorias específicas |
+| `--user USER` | Usuário alvo (padrão: `SUDO_USER` ou primeiro UID ≥ 1000) |
 
 Só clonar, sem rodar nada:
 
@@ -56,13 +65,16 @@ Só clonar, sem rodar nada:
 sh bootstrap.sh --clone-only
 ```
 
-O instalador é **idempotente** e pergunta antes de cada mudança relevante
-(pacotes, seat manager/elogind, greetd/tuigreet, multilib, mkinitcpio, autostart
-do PipeWire). Rode quantas vezes quiser.
+O instalador é **idempotente**: sem `-y`, faz uma única pergunta e segue com os
+padrões (`elogind`, `greetd` + `tuigreet`, multilib, `dracut`); para escolher
+cada etapa individualmente, use `setup-void.sh --help`. Não copia arquivos para
+`$HOME` nem altera `~/.config` — os dotfiles são aplicados só por `deploy.sh`.
 
 ## O que o instalador configura
 
-- Instala os pacotes de `void_install_pkgs.txt` (lista XBPS).
+- Instala os pacotes do nível obrigatório (`base`, `hardware`, `desktop`,
+  `audio`) — ou todos com `--extras` — com a função reutilizável
+  `install_packages()` em `maintain.sh`.
 - Habilita serviços runit: `dbus`, **elogind**, `NetworkManager`, `bluetoothd`,
   `cronie`, `tlp`, `zramen`, `iptables` e `greetd` (login TUI com `tuigreet`).
 - Ajusta grupos do usuário (`wheel`, `audio`, `video`, `input`, `network`,
@@ -75,16 +87,20 @@ do PipeWire). Rode quantas vezes quiser.
 
 ```
 void-mango/
-├── bootstrap.sh            # Clona/atualiza o repo e chama o instalador
-├── install.sh              # Copia arquivos de referência e roda setup-void.sh
+├── bootstrap.sh            # Clona/atualiza o repo e repassa opções ao instalador
+├── install.sh              # Instalador único: pacotes + setup-void.sh
 ├── setup-void.sh           # Pós-instalação Void (runit, grupos, pipewire, ...)
+├── maintain.sh             # Manutenção: instalar/listar/conferir pacotes e atualizar
 ├── deploy.sh               # Copia dotfiles do repo para ~/.config / ~
-├── check.sh                # Valida scripts e dependências
-├── void_install_pkgs.txt   # Lista limpa de pacotes XBPS
+├── check.sh                # Valida listas, scripts e dependências
+├── packages/               # Listas XBPS por categoria (fonte única de verdade)
+│   ├── base.txt            ├── hardware.txt        ├── desktop.txt
+│   ├── audio.txt           ├── applications.txt    ├── development.txt
+│   ├── optional.txt        └── README.md
 ├── void_install_guide.md   # Guia de instalação/adaptação (índice)
-├── install/                # crypt-install.sh + chroot-install.sh (UEFI/LUKS2/chroot)
+├── install/                # disk-install.sh (NVMe+Btrfs/LUKS opcional), crypt-install.sh, chroot-install.sh
 ├── services/               # runit-services.txt (catálogo de serviços)
-├── docs/                   # install-from-scratch.md, post-install.md, troubleshooting.md
+├── docs/                   # install-from-scratch.md, post-install.md, maintenance.md, troubleshooting.md
 ├── defaults/               # Fonte versionada dos arquivos gerados de tema
 └── .config/
     ├── mango/              # Config do MangoWC (config/bind/env/rule + scripts)
@@ -115,6 +131,25 @@ git diff
 ```
 
 Backups ficam em `~/.cache/void-mango/backups/<timestamp>/`.
+
+## Manutenção
+
+`maintain.sh` centraliza o trabalho com pacotes e a rotina do XBPS:
+
+```sh
+./maintain.sh list                     # lista combinada (útil p/ mklive.sh)
+./maintain.sh missing                  # o que falta das listas no sistema
+./maintain.sh check                    # valida listas e scripts
+./maintain.sh install                  # garante o nível obrigatório (padrão)
+./maintain.sh install all              # obrigatórias + opcionais
+./maintain.sh install extras           # só aplicações, dev e utilitários extras
+sudo ./maintain.sh -y update           # xbps-install -Syu + limpeza + reconfig
+./maintain.sh services                 # status dos serviços runit
+```
+
+Para adicionar pacotes, edite a categoria correspondente em `packages/`
+(veja [`packages/README.md`](packages/README.md)) e rode `./maintain.sh check`.
+Rotina completa em [`docs/maintenance.md`](docs/maintenance.md).
 
 ## Arquivos gerados de tema
 
@@ -222,7 +257,7 @@ flatpak install -y flathub org.localsend.localsend_app
 ## Validação
 
 ```sh
-./check.sh               # sintaxe dos scripts
+./check.sh               # listas de pacotes + sintaxe dos scripts
 ./check.sh --shellcheck  # + shellcheck (se instalado)
 ./check.sh --deps        # confere comandos da sessão
 ./check.sh --all         # tudo

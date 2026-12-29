@@ -1,0 +1,23 @@
+# Apps do dia a dia e utilitários usados por keybinds/scripts do ambiente.
+# Nível opcional: instalado com --extras (omitido na instalação padrão).
+btop
+ffmpegthumbnailer
+file-roller
+firefox
+gparted
+gpu-screen-recorder
+imv
+libdvdcss
+libgsf
+libheif
+libopenraw
+mpv
+qt6-multimedia
+tesseract-ocr
+tesseract-ocr-eng
+tesseract-ocr-por
+Thunar
+tty-clock
+tumbler
+yazi
+zathura-pdf-mupdf

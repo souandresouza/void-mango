@@ -1,0 +1,13 @@
+# Extras pessoais/pesados: não entram na instalação padrão.
+# Nível opcional: instalado com --extras ou ./maintain.sh install extras
+7zip
+awww
+chafa
+duf
+gimp
+hunspell-de
+libreoffice
+qbittorrent
+rclone
+scrcpy
+telegram-desktop

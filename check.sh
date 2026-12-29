@@ -1,17 +1,19 @@
 #!/usr/bin/env bash
 # =============================================================================
-# check.sh -- valida sintaxe dos scripts e dependências do void-mango
+# check.sh -- valida listas de pacotes, sintaxe dos scripts e dependências
 # =============================================================================
 #
 # Uso:
-#   ./check.sh               Valida todos os scripts (sh -n / bash -n)
+#   ./check.sh               Valida listas de pacotes e sintaxe (sh -n / bash -n)
 #   ./check.sh --shellcheck  Também roda shellcheck quando disponível
-#   ./check.sh --deps        Verifica os comandos usados pelo ambiente
-#   ./check.sh --all         Sintaxe + shellcheck + dependências
+#   ./check.sh --deps        Verifica os comandos usados pela sessão
+#   ./check.sh --all         Listas + sintaxe + shellcheck + dependências
 
 set -u
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PACKAGES_DIR="$REPO_DIR/packages"
+EXPECTED_LISTS=(base hardware desktop audio applications development optional)
 FAILED=0
 USE_SHELLCHECK=0
 CHECK_DEPS=0
@@ -22,7 +24,7 @@ while (($#)); do
         --deps)       CHECK_DEPS=1 ;;
         --all)        USE_SHELLCHECK=1; CHECK_DEPS=1 ;;
         --help|-h)
-            sed -n '2,10p' "${BASH_SOURCE[0]}" | sed 's/^#//'
+            sed -n '2,9p' "${BASH_SOURCE[0]}" | sed 's/^#//'
             exit 0
             ;;
         *) printf 'Opção desconhecida: %s\n' "$1" >&2; exit 1 ;;
@@ -30,8 +32,45 @@ while (($#)); do
     shift
 done
 
+validate_packages() {
+    printf 'Listas de pacotes:\n'
+    local -A seen=()
+    local rel file line count=0 failed=0
+    for rel in "${EXPECTED_LISTS[@]}"; do
+        file="$PACKAGES_DIR/$rel.txt"
+        if [[ ! -f "$file" ]]; then
+            printf '  FALTANDO %s\n' "$file"
+            failed=1
+            continue
+        fi
+        count=0
+        while IFS= read -r line || [[ -n "$line" ]]; do
+            line="${line%%#*}"
+            line="${line#"${line%%[![:space:]]*}"}"
+            line="${line%"${line##*[![:space:]]}"}"
+            [[ -z "$line" ]] && continue
+            count=$((count + 1))
+            if [[ ! "$line" =~ ^[A-Za-z0-9._+-]+$ ]]; then
+                printf '  INVÁLIDO %s: %s\n' "$rel" "$line"
+                failed=1
+            fi
+            if [[ -n "${seen[$line]:-}" ]]; then
+                printf '  DUPLICADO %s (%s e %s)\n' "$line" "${seen[$line]}" "$rel"
+                failed=1
+            else
+                seen[$line]="$rel"
+            fi
+        done < "$file"
+        printf '  ok       %-18s %3d pacotes\n' "$rel.txt" "$count"
+        if ((count == 0)); then failed=1; fi
+    done
+    ((failed == 0)) || FAILED=1
+}
+
+validate_packages
+
 if [[ "$CHECK_DEPS" -eq 1 ]]; then
-    # Comandos exigidos pela sessão (devem estar no void_install_pkgs.txt).
+    # Comandos exigidos pela sessão (devem estar em packages/*.txt).
     REQUIRED=(
         mmsg waybar mako fuzzel swaybg swayidle swaylock
         grim slurp wl-copy wl-paste cliphist jq wlr-randr rsync notify-send

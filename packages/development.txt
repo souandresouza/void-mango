@@ -1,0 +1,16 @@
+# Toolchain, controle de versão, linters e ferramentas de desenvolvimento.
+# Nível opcional: instalado com --extras (omitido na instalação padrão).
+base-devel
+cmake
+fzf
+git
+github-cli
+just
+meson
+pkg-config
+ripgrep
+rust
+shellcheck
+shfmt
+stb
+strace

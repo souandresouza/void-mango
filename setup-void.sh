@@ -1,7 +1,17 @@
 #!/bin/sh
 # setup-void.sh — pós-instalação do Void Linux (runit + MangoWC)
-# Rode como root:  sudo sh setup-void.sh [usuario]
+# Rode como root:  sudo sh setup-void.sh [opções]
 # Idempotente: pode rodar quantas vezes quiser.
+#
+# Uso:
+#   sudo sh setup-void.sh [--yes] [--user USUARIO] [--no-elogind]
+#                         [--no-greetd] [--no-multilib] [--mkinitcpio]
+#
+# Os pacotes são instalados separadamente por packages/*.txt via
+# ./maintain.sh install (ou ./install.sh, que orquestra tudo).
+#
+# Sem opções, as perguntas usam os padrões deste setup; --yes aceita os
+# padrões sem perguntar e também é usado quando a entrada não é interativa.
 
 set -eu
 
@@ -9,38 +19,70 @@ log()  { printf '[void] %s\n' "$*"; }
 warn() { printf '[void] AVISO: %s\n' "$*" >&2; }
 die()  { printf '[void] ERRO: %s\n' "$*" >&2; exit 1; }
 
+ASSUME_YES=0
+USER_NAME="${SUDO_USER:-}"
+ELOGIND="ask"
+GREETD="ask"
+MULTILIB="ask"
+MKINITCPIO="ask"
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        -y|--yes)      ASSUME_YES=1; shift ;;
+        --user)
+            [ "$#" -ge 2 ] || die "--user requer um nome de usuário"
+            USER_NAME="$2"; shift 2
+            ;;
+        --no-elogind)  ELOGIND=no; shift ;;
+        --no-greetd)   GREETD=no; shift ;;
+        --no-multilib) MULTILIB=no; shift ;;
+        --mkinitcpio)  MKINITCPIO=yes; shift ;;
+        -h|--help)     sed -n '2,15p' "$0" | sed 's/^#//'; exit 0 ;;
+        *) die "opção desconhecida: $1 (use --help)" ;;
+    esac
+done
+
 [ "$(id -u)" -eq 0 ] || die "rode como root (sudo sh $0)"
 
+# Pergunta com padrão; DEV_ASK=yes|no força a resposta sem interação.
+ask_default() {
+    prompt="$1"
+    default="$2"
+    if [ "$ASSUME_YES" -eq 1 ] || [ ! -t 0 ]; then
+        [ "$default" = yes ]
+        return $?
+    fi
+    if [ "$default" = yes ]; then
+        printf '[void] %s [S/n] ' "$prompt"
+    else
+        printf '[void] %s [s/N] ' "$prompt"
+    fi
+    read -r choice || choice=""
+    case "$choice" in
+        s|S|sim|SIM|Sim|y|Y|yes|YES) return 0 ;;
+        n|N|nao|NAO|Não|no|NO) return 1 ;;
+        *) [ "$default" = yes ] ;;
+    esac
+}
+
+want() {
+    # $1 = DEV_ASK (ask|yes|no), $2 = prompt, $3 = padrão (yes|no)
+    case "$1" in
+        yes) return 0 ;;
+        no)  return 1 ;;
+        *)   ask_default "$2" "$3" ;;
+    esac
+}
+
 # ---------------------------------------------------------------- usuário
-USER_NAME="${1:-${SUDO_USER:-}}"
 if [ -z "$USER_NAME" ] || [ "$USER_NAME" = "root" ]; then
     USER_NAME=$(awk -F: '$3>=1000 && $3<65534 && $7 !~ /nologin|false/ {print $1; exit}' /etc/passwd || true)
 fi
-[ -n "$USER_NAME" ] || die "não consegui detectar o usuário; passe-o: sudo sh $0 seuuser"
+[ -n "$USER_NAME" ] || die "não consegui detectar o usuário; passe-o: sudo sh $0 --user seuuser"
 id "$USER_NAME" >/dev/null 2>&1 || die "usuário '$USER_NAME' não existe"
 USER_HOME=$(getent passwd "$USER_NAME" | cut -d: -f6)
 [ -n "$USER_HOME" ] || USER_HOME="/home/$USER_NAME"
 log "usuário alvo: $USER_NAME ($USER_HOME)"
-
-# ---------------------------------------------------------------- pacotes
-SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
-PKG_LIST="$USER_HOME/void_install_pkgs.txt"
-if [ ! -f "$PKG_LIST" ] && [ -f "$SCRIPT_DIR/void_install_pkgs.txt" ]; then
-    PKG_LIST="$SCRIPT_DIR/void_install_pkgs.txt"
-fi
-if [ -f "$PKG_LIST" ] && command -v xbps-install >/dev/null 2>&1; then
-    printf '[void] Instalar os pacotes de %s? [s/N] ' "$PKG_LIST"
-    read -r PKG_CHOICE || PKG_CHOICE="n"
-    case "$PKG_CHOICE" in
-        s|S|sim|SIM|Sim|yes|y|Y)
-            xargs -n 20 xbps-install -S < "$PKG_LIST"
-            log "pacotes instalados"
-            ;;
-        *) log "instalação de pacotes pulada" ;;
-    esac
-else
-    warn "$PKG_LIST não encontrado — pule esta etapa se já instalou os pacotes"
-fi
 
 # ---------------------------------------------------------------- serviços
 enable_svc() {
@@ -64,18 +106,13 @@ disable_svc() {
 # ---------------------------------------------------------------- seat/session
 # Padrão deste setup: elogind.
 enable_svc dbus
-printf '[void] Habilitar elogind (recomendado)? [S/n] '
-read -r ELOGIND_CHOICE || ELOGIND_CHOICE="s"
-case "$ELOGIND_CHOICE" in
-    n|N|nao|NAO|Não|no)
-        disable_svc elogind
-        warn "elogind não habilitado; sem seat manager você precisará configurar XDG_RUNTIME_DIR manualmente (/run/user/\$(id -u), modo 700)"
-        ;;
-    *)
-        enable_svc elogind
-        log "elogind habilitado (XDG_RUNTIME_DIR e power management automáticos)"
-        ;;
-esac
+if want "$ELOGIND" "Habilitar elogind (recomendado)?" yes; then
+    enable_svc elogind
+    log "elogind habilitado (XDG_RUNTIME_DIR e power management automáticos)"
+else
+    disable_svc elogind
+    warn "elogind não habilitado; sem seat manager você precisará configurar XDG_RUNTIME_DIR manualmente (/run/user/\$(id -u), modo 700)"
+fi
 
 # ---------------------------------------------------------------- serviços do dia a dia
 for SVC in NetworkManager bluetoothd cronie tlp zramen iptables; do
@@ -85,20 +122,14 @@ if [ -L /var/service/zramen ] && [ ! -f /etc/sv/zramen/conf ]; then
     warn "conf do zramen ausente em /etc/sv/zramen/conf — ajuste antes de rebootar"
 fi
 
-printf '[void] Habilitar greetd + tuigreet (login Wayland/TUI)? [S/n] '
-read -r GREETD_CHOICE || GREETD_CHOICE="s"
-case "$GREETD_CHOICE" in
-    n|N|nao|NAO|Não|no)
-        log "greetd não habilitado (inicie o mango no tty com: dbus-run-session -- mango)"
-        ;;
-    *)
-        if [ -L /var/service/sddm ]; then
-            rm -f /var/service/sddm && log "SDDM desabilitado (conflita com greetd)"
-        fi
-        disable_svc agetty-tty1
-        mkdir -p /etc/sv/agetty-tty1 /etc/greetd
-        : > /etc/sv/agetty-tty1/down   # evita que agetty retome o VT 1
-        cat > /etc/greetd/config.toml <<'EOF'
+if want "$GREETD" "Habilitar greetd + tuigreet (login Wayland/TUI)?" yes; then
+    if [ -L /var/service/sddm ]; then
+        rm -f /var/service/sddm && log "SDDM desabilitado (conflita com greetd)"
+    fi
+    disable_svc agetty-tty1
+    mkdir -p /etc/sv/agetty-tty1 /etc/greetd
+    : > /etc/sv/agetty-tty1/down   # evita que agetty retome o VT 1
+    cat > /etc/greetd/config.toml <<'EOF'
 [terminal]
 vt = 1
 
@@ -106,10 +137,11 @@ vt = 1
 command = "tuigreet --time --remember --cmd 'dbus-run-session -- mango'"
 user = "_greeter"
 EOF
-        enable_svc greetd
-        log "greetd + tuigreet configurados (VT 1); reinicie para entrar no login"
-        ;;
-esac
+    enable_svc greetd
+    log "greetd + tuigreet configurados (VT 1); reinicie para entrar no login"
+else
+    log "greetd não habilitado (inicie o mango no tty com: dbus-run-session -- mango)"
+fi
 
 # ---------------------------------------------------------------- grupos
 log "ajustando grupos de $USER_NAME"
@@ -163,34 +195,30 @@ if command -v xbps-query >/dev/null 2>&1 && xbps-query -R pipewire >/dev/null 2>
     fi
     log "teste na sessão com: wpctl status  /  pactl info"
 else
-    warn "pipewire não está instalado; rode: xbps-install -S pipewire"
+    warn "pipewire não está instalado; rode: ./maintain.sh install audio"
 fi
 
 # ---------------------------------------------------------------- multilib
 if command -v xbps-query >/dev/null 2>&1 && ! xbps-query -R void-repo-multilib >/dev/null 2>&1; then
-    printf '[void] Habilitar repos multilib (32-bit, Wine, mesa-vulkan-*-32bit)? [S/n] '
-    read -r ML_CHOICE || ML_CHOICE="s"
-    case "$ML_CHOICE" in
-        n|N|nao|NAO|Não|no) log "multilib não habilitado" ;;
-        *) xbps-install -S void-repo-multilib void-repo-multilib-nonfree && log "multilib habilitado" ;;
-    esac
+    if want "$MULTILIB" "Habilitar repos multilib (32-bit, Wine, mesa-vulkan-*-32bit)?" yes; then
+        xbps-install -S void-repo-multilib void-repo-multilib-nonfree && log "multilib habilitado"
+    else
+        log "multilib não habilitado"
+    fi
 fi
 
 # ---------------------------------------------------------------- mkinitcpio (opcional)
 if command -v xbps-query >/dev/null 2>&1; then
-    printf '[void] Trocar dracut por mkinitcpio? [s/N] ' 
-    read -r MK_CHOICE || MK_CHOICE="n"
-    case "$MK_CHOICE" in
-        s|S|sim|SIM|Sim|yes|y|Y)
-            xbps-install -S mkinitcpio
-            xbps-alternatives -s mkinitcpio
-            for K in $(xbps-query -m 2>/dev/null | grep -E '^linux[0-9.]+-[0-9]' || true); do
-                xbps-reconfigure -f "$K" || warn "falha ao reconfigurar $K"
-            done
-            log "mkinitcpio ativo (conf: /etc/mkinitcpio.conf)"
-            ;;
-        *) log "dracut mantido como gerador de initramfs" ;;
-    esac
+    if want "$MKINITCPIO" "Trocar dracut por mkinitcpio?" no; then
+        xbps-install -S mkinitcpio
+        xbps-alternatives -s mkinitcpio
+        for K in $(xbps-query -m 2>/dev/null | grep -E '^linux[0-9.]+-[0-9]' || true); do
+            xbps-reconfigure -f "$K" || warn "falha ao reconfigurar $K"
+        done
+        log "mkinitcpio ativo (conf: /etc/mkinitcpio.conf)"
+    else
+        log "dracut mantido como gerador de initramfs"
+    fi
 fi
 
 log "PRONTO. Faça logout/login para aplicar grupos."

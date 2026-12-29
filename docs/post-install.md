@@ -232,7 +232,7 @@ use o repo `void-linux/void-mklive` (separado de `void-packages`):
 git clone --depth=1 https://github.com/void-linux/void-mklive.git
 cd void-mklive
 sudo ./mklive.sh -a x86_64 -k br-abnt2 \
-    -p "$(tr '\n' ' ' < ~/void-mango/void_install_pkgs.txt)" \
+    -p "$(~/void-mango/maintain.sh list)" \
     -o ~/void-mango-custom.iso
 ```
 Consulte `./mklive.sh -h` para opções de idioma, teclado, usuário e
@@ -259,6 +259,7 @@ Para depurar o login: `sudo sv status greetd`, `sudo tail -f /var/log/messages`
 (se usar socklog) ou entre num tty e rode `dbus-run-session -- mango`.
 
 A lista comentada de serviços está em `services/runit-services.txt`.
+Para rotina de pacotes e atualizações, veja [`docs/maintenance.md`](maintenance.md).
 Regras básicas:
 
 ```sh

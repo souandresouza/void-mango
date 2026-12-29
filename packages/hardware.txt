@@ -1,0 +1,24 @@
+# Kernel, firmware, drivers, energia e diagnóstico de hardware.
+# Instalar sempre (categoria padrão).
+acpi
+alsa-firmware
+android-udev-rules
+brightnessctl
+cpupower
+dmidecode
+ethtool
+evtest
+hdparm
+hwinfo
+light
+linux
+linux-firmware
+linux-firmware-amd
+linux-firmware-intel
+mesa-dri
+mkinitcpio
+power-profiles-daemon
+smartmontools
+sof-firmware
+tlp
+usbutils

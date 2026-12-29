@@ -1,31 +1,97 @@
-#!/bin/sh
-# install.sh — orquestrador: copia referencias para o home e roda setup-void.sh
-# Uso:  sudo sh install.sh [usuario]
+#!/usr/bin/env bash
+# =============================================================================
+# install.sh -- instalador único do void-mango (pacotes + configuração do Void)
+# =============================================================================
+#
+# Uso:
+#   sudo ./install.sh [opções]
+#   ./install.sh -y              # sobe para root via sudo automaticamente
+#
+# Dois níveis de instalação:
+#   obrigatórias (padrão)  base + hardware + desktop + audio
+#   --extras               obrigatórias + aplicações + development + optional
+#
+# Opções:
+#   -y, --yes            Aceita os padrões sem perguntar (instalação não interativa)
+#   --extras             Instala também o nível opcional (todas as 7 listas)
+#   --packages LISTA     Categorias específicas separadas por vírgula (ex.: base,audio)
+#   --user USUARIO       Usuário alvo (padrão: SUDO_USER ou primeiro UID >= 1000)
+#   -h, --help           Ajuda
+#
+# O que faz:
+#   1. instala os pacotes das categorias selecionadas via maintain.sh
+#   2. configura serviços runit, grupos, sudo, greetd e PipeWire via setup-void.sh
+#   3. mostra os próximos passos (deploy.sh / check.sh)
+#
+# Não copia arquivos para $HOME nem altera ~/.config: os dotfiles são aplicados
+# separadamente com ./deploy.sh. Para ajustar opções finas do sistema, rode
+# setup-void.sh --help depois.
+# =============================================================================
 
-set -eu
+set -euo pipefail
 
-die() { printf '[void] ERRO: %s\n' "$*" >&2; exit 1; }
+log() { printf '[void] %s\n' "$*"; }
+err() { printf '[void] ERRO: %s\n' "$*" >&2; exit 1; }
 
-[ "$(id -u)" -eq 0 ] || die "rode como root: sudo sh $0"
+usage() {
+    sed -n '2,28p' "${BASH_SOURCE[0]}" | sed 's/^#//'
+    exit 0
+}
 
-SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+case "${1:-}" in
+    -h|--help|help) usage ;;
+esac
 
-TARGET_USER="${1:-${SUDO_USER:-}}"
-if [ -z "$TARGET_USER" ] || [ "$TARGET_USER" = "root" ]; then
-    TARGET_USER=$(awk -F: '$3>=1000 && $3<65534 && $7 !~ /nologin|false/ {print $1; exit}' /etc/passwd || true)
-fi
-[ -n "$TARGET_USER" ] || die "usuario nao detectado; passe: sudo sh $0 seuuser"
-id "$TARGET_USER" >/dev/null 2>&1 || die "usuario '$TARGET_USER' nao existe"
+[ "$(id -u)" -eq 0 ] || exec sudo bash "$0" "$@"
 
-USER_HOME=$(getent passwd "$TARGET_USER" | cut -d: -f6)
-[ -n "$USER_HOME" ] || die "home de '$TARGET_USER' nao encontrado"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+YES=0
+PKG_ARGS=()
+USER_NAME="${SUDO_USER:-}"
 
-printf '[void] copiando arquivos de referencia para %s\n' "$USER_HOME"
-for f in void_install_pkgs.txt void_install_guide.md; do
-    if [ -f "$SCRIPT_DIR/$f" ]; then
-        cp -f "$SCRIPT_DIR/$f" "$USER_HOME/$f"
-        chown "$TARGET_USER" "$USER_HOME/$f"
-    fi
+while (($#)); do
+    case "$1" in
+        -y|--yes) YES=1; shift ;;
+        --extras) PKG_ARGS=(all); shift ;;
+        --packages)
+            [[ $# -ge 2 ]] || err "--packages requer uma lista (ex.: base,audio)"
+            PKG_ARGS=("$2")
+            shift 2
+            ;;
+        --user)
+            [[ $# -ge 2 ]] || err "--user requer um nome de usuário"
+            USER_NAME="$2"
+            shift 2
+            ;;
+        -h|--help|help) usage ;;
+        *) err "opção desconhecida: $1 (use --help)" ;;
+    esac
 done
 
-exec sh "$SCRIPT_DIR/setup-void.sh" "$TARGET_USER"
+if [[ -z "$USER_NAME" || "$USER_NAME" == "root" ]]; then
+    USER_NAME="$(awk -F: '$3>=1000 && $3<65534 && $7 !~ /nologin|false/ {print $1; exit}' /etc/passwd || true)"
+fi
+[[ -n "$USER_NAME" ]] || err "usuário não detectado; passe: sudo ./install.sh --user seuuser"
+id "$USER_NAME" >/dev/null 2>&1 || err "usuário '$USER_NAME' não existe"
+
+if [[ "$YES" -eq 0 ]]; then
+    printf '[void] Instalar void-mango para %s com os padrões? [S/n] ' "$USER_NAME"
+    read -r ans || ans="s"
+    case "$ans" in
+        n|N|nao|NAO|Não|no|NO) log "instalação cancelada"; exit 0 ;;
+    esac
+fi
+
+log "etapa 1/2: pacotes (${PKG_ARGS[*]:-obrigatórias})"
+bash "$SCRIPT_DIR/maintain.sh" -y install "${PKG_ARGS[@]}"
+
+log "etapa 2/2: serviços, grupos, sudo, greetd e PipeWire"
+bash "$SCRIPT_DIR/setup-void.sh" --yes --user "$USER_NAME"
+
+cat <<'EOF'
+
+[void] PRONTO. Próximos passos (como seu usuário, dentro do repo):
+  ./deploy.sh --generate     # aplica os dotfiles e gera as cores do tema
+  ./check.sh --all           # valida scripts, dependências e listas de pacotes
+  ./maintain.sh missing      # confere se faltou algum pacote das listas
+EOF
