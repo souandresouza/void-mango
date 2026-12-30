@@ -384,8 +384,6 @@ Sem greeter/autologin, você também pode iniciar manualmente no tty com
   dele.
 - **Sem systemd**: o setup usa runit (`sv`, `/var/service/`). Comandos de
   energia na UI usam `loginctl` (elogind).
-- **Teclado virtual**: `wvkbd` (`SUPER+SHIFT+O`); para tecla `ç` dedicada, rode
-  `.config/scripts/wvkbd/build-ptbr.sh`.
 
 ## Licença
 

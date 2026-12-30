@@ -195,8 +195,6 @@ powerprofilesctl set balanced       # ou power-saver / performance
 
 - **ABNT2:** `xkb_rules_layout = "br"` em `.config/mango/config.toml`, e
   `KEYMAP=br-abnt2` em `/etc/rc.conf` (console/tty).
-- **Teclado virtual:** `wvkbd` (`SUPER+SHIFT+O`); para tecla `ç` dedicada,
-  rode `.config/scripts/wvkbd/build-ptbr.sh`.
 - **Touchpad** `FTCS0038:00 2808:0101`: `tap_to_click = 1`,
   `trackpad_disable_while_typing = 1` etc. em `.config/mango/config.toml`
   (libinput via wlroots; não há Xorg nem `xf86-input-libinput` no login, que é
