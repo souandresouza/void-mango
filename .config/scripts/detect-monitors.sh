@@ -111,12 +111,23 @@ if [[ "$WRITE" -eq 0 ]]; then
     exit 0
 fi
 
+# Escreve em arquivo temporário no mesmo diretório e substitui por mv atômico:
+# se a geração falhar, o monitor.toml anterior permanece intacto (nunca vazio).
+tmp="$(mktemp "${MONITOR_CONF}.tmp.XXXXXX")"
+cleanup() { rm -f -- "$tmp" 2>/dev/null || true; }
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
 {
     printf '# monitor.toml -- regras de monitor DESTA máquina (não versionado).\n'
     printf '# Gerado por detect-monitors.sh em %s.\n' "$(date '+%Y-%m-%d %H:%M')"
     printf '# Aplique com: mmsg dispatch reload_config\n\n'
     printf '%s\n' "$rules"
-} > "$MONITOR_CONF"
+} > "$tmp"
+
+[[ ! -e "$MONITOR_CONF" ]] || chmod --reference="$MONITOR_CONF" "$tmp" 2>/dev/null || true
+mv -f -- "$tmp" "$MONITOR_CONF"
 
 echo "Regras gravadas em $MONITOR_CONF" >&2
 echo "Aplique com: mmsg dispatch reload_config" >&2
