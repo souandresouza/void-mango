@@ -14,34 +14,63 @@ Este repositório une duas coisas num lugar só:
 > Use a ISO **glibc** do Void Linux (não musl). Wine, Steam, driver NVIDIA e
 > alguns apps fechados não funcionam bem em musl.
 
+## Filosofia do projeto
+
+`void-mango` é o meu ambiente pessoal Void Linux + MangoWC, mantido como backup
+versionado do meu setup diário.
+
+Este repositório reflete meu workflow real, preferências, escolhas de hardware,
+scripts e configurações. O objetivo principal é tornar meu ambiente reproduzível
+e recuperável — não ser uma distribuição genérica nem atender a todo hardware.
+
+Você pode usar o repositório inteiro, pegar configurações isoladas, adaptar
+scripts ou só usar como inspiração.
+
+**Este é o meu ambiente, compartilhado abertamente. Faça dele o seu.**
+
 ## Captura
 
 ![Mangowm com Waybar](screenshots/mango-waybar.png)
 
-## Instalação (máquina nova)
+## Restauração (máquina nova ou formatada)
 
-Para **instalar o Void do zero** (live USB, UEFI + LUKS2, chroot, GRUB/dracut)
-e o pós-instalação detalhado no estilo do `voidlinux-i3`, siga:
+Ordem curta para reconstruir o ambiente sem depender de memória:
 
-- [`docs/install-from-scratch.md`](docs/install-from-scratch.md) + `install/disk-install.sh` (NVMe + Btrfs, LUKS2 opcional) + `install/chroot-install.sh`
-- [`docs/post-install.md`](docs/post-install.md) (rede, VPN, Bluetooth, áudio, energia, Flatpak, ISO customizada)
-- [`void_install_guide.md`](void_install_guide.md) (resumo e referência rápida)
+1. **Base do sistema** (máquina vazia): siga
+   [`docs/install-from-scratch.md`](docs/install-from-scratch.md)
+   (`install/disk-install.sh` — padrão ext4, Btrfs/LUKS2 opcionais — + `install/chroot-install.sh`) e depois
+   [`docs/post-install.md`](docs/post-install.md) para rede/energia/áudio/Flatpak.
+2. **Instalar este ambiente** (Void já instalado, usuário com `sudo` e internet):
 
-Se o Void **já está instalado**, basta **um comando** (clona/atualiza, instala
-pacotes e configura o sistema; `-y` aceita os padrões sem perguntar):
+   ```sh
+   sh -c "$(curl -fsSL https://raw.githubusercontent.com/souandresouza/void-mango/main/bootstrap.sh)" -s -- -y
+   # ou, com o repo já clonado:
+   sudo ./install.sh -y
+   ```
+3. **Aplicar os dotfiles** (como seu usuário, dentro do repo):
 
-```sh
-sh -c "$(curl -fsSL https://raw.githubusercontent.com/souandresouza/void-mango/main/bootstrap.sh)" -s -- -y
-```
+   ```sh
+   ./deploy.sh --generate   # copia dotfiles e gera as cores do wallpaper
+   ```
+4. **Ajustes manuais da máquina**: regenere monitores
+   (`~/.config/scripts/detect-monitors.sh --write`), confira teclado/layout,
+   conecte rede/VPN e restaure o que é pessoal (chaves SSH, senhas, documentos,
+   wallpapers próprios, Flatpaks, etc.).
+5. **Validar**:
 
-Ou, com o repo já clonado:
+   ```sh
+   ./check.sh --all
+   ./maintain.sh missing
+   mango -p -c ~/.config/mango/config.toml
+   ```
 
-```sh
-sudo ./install.sh -y
-./deploy.sh --generate   # aplica os dotfiles e gera as cores do wallpaper
-```
+> O que o repo *não* restaura por design: dados pessoais, segredos/SSH keys,
+> senhas e wallpapers pessoais (apenas `defaults/wallpapers/default-dark.png` é
+> versionado). O `deploy.sh` faz backup do que substitui em
+> `~/.cache/void-mango/backups/<timestamp>/`, mas não é backup dos seus dados.
 
-Pré-requisito: Void Linux glibc instalado, usuário com `sudo` e internet.
+Para a referência completa, veja também
+[`void_install_guide.md`](void_install_guide.md).
 
 O instalador trabalha com **dois níveis** sobre as 7 listas de `packages/`:
 
@@ -98,7 +127,7 @@ void-mango/
 │   ├── audio.txt           ├── applications.txt    ├── development.txt
 │   ├── optional.txt        └── README.md
 ├── void_install_guide.md   # Guia de instalação/adaptação (índice)
-├── install/                # disk-install.sh (NVMe+Btrfs/LUKS opcional), crypt-install.sh, chroot-install.sh
+├── install/                # disk-install.sh (NVMe+ext4 padrão; Btrfs/LUKS opcionais), crypt-install.sh, chroot-install.sh
 ├── services/               # runit-services.txt (catálogo de serviços)
 ├── docs/                   # install-from-scratch.md, post-install.md, maintenance.md, troubleshooting.md
 ├── defaults/               # Fonte versionada dos arquivos gerados de tema

@@ -1,16 +1,17 @@
 #!/bin/sh
 # =============================================================================
-# disk-install.sh -- particiona NVMe (UEFI) + Btrfs (padrão) + LUKS2 opcional
+# disk-install.sh -- particiona NVMe (UEFI) + ext4 (padrão) + LUKS2 opcional
 # =============================================================================
 # Referência: docs/install-from-scratch.md (etapa 1)
 # Uso:
-#   DEVICE=/dev/nvme0n1 sudo sh install/disk-install.sh          # Btrfs sem cripto
-#   DEVICE=/dev/nvme0n1 ENCRYPT=1 sudo sh install/disk-install.sh # Btrfs + LUKS2
+#   DEVICE=/dev/nvme0n1 sudo sh install/disk-install.sh               # ext4 sem cripto
+#   DEVICE=/dev/nvme0n1 ENCRYPT=1 sudo sh install/disk-install.sh      # ext4 + LUKS2
+#   DEVICE=/dev/nvme0n1 FS=btrfs sudo sh install/disk-install.sh      # Btrfs (subvol @)
 #
-# Padrões: DEVICE = único NVMe detectado, FS = btrfs, ENCRYPT = 0.
-# Variáveis: DEVICE, FS (btrfs|ext4), ENCRYPT (0|1), LUKS_NAME (cryptroot).
-# Layout: p1 = EFI 512 MiB (FAT32), p2 = Btrfs (@), opcionalmente em LUKS2
-#         (pbkdf2 para compatibilidade com GRUB cryptodisk).
+# Padrões: DEVICE = único NVMe detectado, FS = ext4, ENCRYPT = 0.
+# Variáveis: DEVICE, FS (ext4|btrfs), ENCRYPT (0|1), LUKS_NAME (cryptroot).
+# Layout: p1 = EFI 512 MiB (FAT32), p2 = root (ext4 por padrão; Btrfs usa @),
+#         opcionalmente em LUKS2 (pbkdf2 para compatibilidade com GRUB cryptodisk).
 # NÃO roda automaticamente. Confira DEVICE antes de confirmar: apaga o disco.
 # =============================================================================
 set -eu
@@ -29,7 +30,7 @@ if [ -z "$DEVICE" ]; then
     log "NVMe único detectado: $DEVICE"
 fi
 LUKS_NAME="${LUKS_NAME:-cryptroot}"
-FS="${FS:-btrfs}"
+FS="${FS:-ext4}"
 ENCRYPT="${ENCRYPT:-0}"
 
 case "$DEVICE" in
@@ -38,7 +39,7 @@ case "$DEVICE" in
 esac
 case "$FS" in
     btrfs|ext4) ;;
-    *) die "FS deve ser btrfs (padrão) ou ext4; atual: $FS" ;;
+    *) die "FS deve ser ext4 (padrão) ou btrfs; atual: $FS" ;;
 esac
 case "$ENCRYPT" in
     0|1) ;;

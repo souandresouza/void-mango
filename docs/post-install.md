@@ -300,7 +300,8 @@ sudo vkpurge rm all                         # kernels antigos
 sudo xbps-reconfigure -fa                   # regenera initramfs/configs
 ```
 
-Backups/rollback: se instalou com Btrfs em vez de ext4, faça snapshots do
-subvolume `@` antes de atualizações (`snapper` ou `btrfs subvolume snapshot`)
-e mantenha o EFI separado. Com `timeshift` (Rsync/Btrfs) também é possível,
-mas não substitui backup externo.
+Backups/rollback: este setup usa ext4 (sem snapshots nativos). Antes de
+atualizações grandes, faça um snapshot do sistema com `timeshift` em modo
+**RSYNC** (ou backup externo dos dados). Se você optar por Btrfs, prefira
+snapshots do subvolume `@` (`snapper` ou `btrfs subvolume snapshot`) e mantenha
+o EFI separado. Backup externo não é substituído por snapshot.

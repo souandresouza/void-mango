@@ -95,22 +95,27 @@ sudo sh setup-void.sh --help                # opções fino-a-fino
 Backups: `~/.cache/void-mango/backups/<timestamp>/`. Os arquivos gerados de
 cor e `mango/monitor.toml` não são versionados (vêm de `defaults/`).
 
-## 6) Btrfs e snapshots (NVMe)
+## 6) Disco e snapshots (NVMe, ext4)
 
-O layout padrão é NVMe + UEFI + Btrfs no subvolume `@`, com LUKS2 opcional
-(`ENCRYPT=1` em `install/disk-install.sh`). Antes de atualizações grandes:
+Este setup usa NVMe + UEFI + ext4 em `/` (swap via `zramen`), sem subvolumes.
+Isso significa que snapshots do sistema **não** são nativos como no Btrfs.
+
+Antes de atualizações grandes, prefira um ponto de restauração explícito:
+
+- `timeshift` em modo **RSYNC** (funciona em ext4; faça um snapshot antes de
+  `xbps-install -Syu`);
+- ou backup dos dados/dotfiles (o `deploy.sh` já guarda backup do que substitui).
+
+Checagem básica do filesystem (faça com a partição desmontada, ex. pelo live USB):
 
 ```sh
-sudo btrfs subvolume snapshot / /snapshots/@-$(date +%Y%m%d)
-sudo btrfs subvolume list /
+lsblk -f
+sudo e2fsck -fn /dev/nvme0n1p2   # só leitura; reparo real com a partição desmontada
 ```
 
-Verifique o estado do filesystem periodicamente:
-
-```sh
-sudo btrfs filesystem usage /
-sudo btrfs scrub status /
-```
+> Se você optar por Btrfs (`FS=btrfs` em `install/disk-install.sh`), use
+> snapshots de subvolume (`btrfs subvolume snapshot / /snapshots/@-$(date +%Y%m%d)`)
+> e `btrfs scrub status /` para verificação.
 
 ## 7) Diagnóstico rápido
 

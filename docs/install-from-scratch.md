@@ -2,7 +2,7 @@
 
 Guia passo a passo para sair de uma máquina vazia até a sessão Wayland do
 MangoWM, no mesmo nível de detalhamento de um `voidlinux-i3`, mas com
-**UEFI + NVMe + Btrfs (LUKS2 opcional) + runit + MangoWM** em vez de BIOS/i3/X11.
+**UEFI + NVMe + ext4 (Btrfs/LUKS2 opcionais) + runit + MangoWM** em vez de BIOS/i3/X11.
 
 > Este guia é documentação e scripts de referência. **Nada é executado
 > automaticamente.** Revise cada comando antes de rodar, especialmente os de
@@ -18,7 +18,7 @@ Perfil validado neste notebook (confira na sua máquina com os comandos abaixo):
 | CPU | AMD Ryzen 5 7520U (4 núcleos / 8 threads, Mendocino) |
 | GPU | AMD Radeon 610M (integrada, `amdgpu`) |
 | Memória | 5,5 GiB RAM (swap via `zramen`) |
-| Armazenamento | NVMe `SSSTC CL4-4D256-Q62` (~238 GiB, `/dev/nvme0n1`), Btrfs `@` (LUKS2 opcional) |
+| Armazenamento | NVMe `SSSTC CL4-4D256-Q62` (~238 GiB, `/dev/nvme0n1`), ext4 em `/` (Btrfs/LUKS2 opcionais) |
 | Tela interna | eDP-1 `1366x768@60` |
 | HDMI | HDMI-A-1 até `1920x1080@100` |
 | Wi-Fi | Realtek RTL8822CE 802.11ac PCIe |
@@ -75,31 +75,31 @@ direto, e Xwayland atende apps X11.
 
 ---
 
-## 1) Particionar NVMe + Btrfs (`disk-install.sh`)
+## 1) Particionar NVMe + ext4 (`disk-install.sh`)
 
 O script `install/disk-install.sh` executa exatamente os passos abaixo com
-confirmação explícita. **Padrão:** NVMe único detectado, `FS=btrfs`, sem
-criptografia (`ENCRYPT=0`). Layout usado:
+confirmação explícita. **Padrão (este setup):** NVMe único detectado, `FS=ext4`,
+sem criptografia (`ENCRYPT=0`). Layout usado:
 
 | Partição | Tamanho | Tipo | Conteúdo |
 | --- | --- | --- | --- |
 | `/dev/nvme0n1p1` | 512 MiB | EFI System (`ef00`) | FAT32 montada em `/boot/efi` |
-| `/dev/nvme0n1p2` | restante | Linux (`8300`) | Btrfs (`@`) — opcionalmente dentro de LUKS2 |
+| `/dev/nvme0n1p2` | restante | Linux (`8300`) | ext4 montada em `/` (ou Btrfs `@` / LUKS2, se você optar) |
 
 Sem partição swap dedicada: em 5,5 GiB de RAM e SSD, o `zramen` comprime o
-swap em RAM e evita desgaste do NVMe. O script cria o subvolume `@`, monta com
-`subvol=@,noatime` e o `chroot-install.sh` gera o fstab correspondente,
-permitindo snapshots.
+swap em RAM e evita desgaste do NVMe. O `chroot-install.sh` gera o fstab
+correspondente ao filesystem detectado.
 
 ```sh
-# Padrão: NVMe + Btrfs, sem criptografia
+# Padrão: NVMe + ext4, sem criptografia
 DEVICE=/dev/nvme0n1 sudo sh install/disk-install.sh
 
-# Com criptografia LUKS2 opcional (ou o atalho legado install/crypt-install.sh)
-DEVICE=/dev/nvme0n1 ENCRYPT=1 sudo sh install/disk-install.sh
+# Btrfs (subvolume @) + LUKS2 opcional
+DEVICE=/dev/nvme0n1 FS=btrfs ENCRYPT=1 sudo sh install/disk-install.sh
+# (atalho para LUKS2 mantendo o FS padrão ext4: install/crypt-install.sh)
 ```
 
-Ou manualmente (sem criptografia):
+Ou manualmente (sem criptografia, ext4 — este setup):
 
 ```sh
 DEVICE=/dev/nvme0n1
@@ -109,6 +109,15 @@ sgdisk -n 2:0:0     -t 2:8300 -c 2:VOID "$DEVICE"
 partprobe "$DEVICE"
 
 mkfs.vfat -F32 -n EFI "${DEVICE}p1"
+mkfs.ext4 -L voidroot "${DEVICE}p2"
+mount "${DEVICE}p2" /mnt
+mkdir -p /mnt/boot/efi
+mount "${DEVICE}p1" /mnt/boot/efi
+```
+
+Variante Btrfs (opcional, com subvolume `@` para snapshots):
+
+```sh
 mkfs.btrfs -L voidroot "${DEVICE}p2"
 mount "${DEVICE}p2" /mnt
 btrfs subvolume create /mnt/@
@@ -118,7 +127,7 @@ mkdir -p /mnt/boot/efi
 mount "${DEVICE}p1" /mnt/boot/efi
 ```
 
-Para habilitar LUKS2 manualmente, antes do `mkfs.btrfs`:
+Para habilitar LUKS2 manualmente, antes do `mkfs.*`:
 
 ```sh
 cryptsetup luksFormat --type luks2 --pbkdf pbkdf2 "${DEVICE}p2"
@@ -181,20 +190,22 @@ for d in dev proc sys; do sudo mount --rbind "/$d" "/mnt/$d"; done
 sudo chroot /mnt /bin/bash
 ```
 
-Dentro do chroot (exemplo com Btrfs; se `ENCRYPT=1`, use
+Dentro do chroot (exemplo com ext4, este setup; se `ENCRYPT=1`, use
 `/dev/mapper/cryptroot` como `ROOT_DEV` e configure `/etc/crypttab` + GRUB
 conforme a etapa 3):
 
 ```sh
 # por UUID (não use /dev/nvme0n1p2 fixo)
 ROOT_DEV=/dev/nvme0n1p2                       # ou /dev/mapper/cryptroot
-ROOT_UUID=$(blkid -s UUID -o value "$ROOT_DEV")  # filesystem Btrfs de /
+ROOT_UUID=$(blkid -s UUID -o value "$ROOT_DEV")  # filesystem ext4 de /
 EFI_UUID=$(blkid -s UUID -o value /dev/nvme0n1p1)
 
 cat > /etc/fstab <<EOF
-UUID=$ROOT_UUID  /          btrfs  defaults,noatime,subvol=@  0 1
+UUID=$ROOT_UUID  /          ext4   defaults,noatime           0 1
 UUID=$EFI_UUID   /boot/efi  vfat   defaults,noatime           0 2
 EOF
+
+# variante Btrfs: btrfs  defaults,noatime,subvol=@  0 1
 
 cat > /etc/rc.conf <<EOF
 KEYMAP=br-abnt2
@@ -239,10 +250,11 @@ grub-install --target=x86_64-efi --efi-directory=/boot/efi \
 grub-mkconfig -o /boot/grub/grub.cfg
 ```
 
-Regenere o initramfs com os drivers da máquina (Btrfs + AMDGPU):
+Regenere o initramfs com os drivers da máquina (AMDGPU; inclua `btrfs` só se
+usar Btrfs):
 
 ```sh
-echo 'add_drivers+=" amdgpu btrfs "' > /etc/dracut.conf.d/10-drivers.conf
+echo 'add_drivers+=" amdgpu "' > /etc/dracut.conf.d/10-drivers.conf   # + btrfs se Btrfs
 xbps-reconfigure -fa
 ```
 
@@ -304,10 +316,9 @@ sudo reboot
 ## 5) Checklist de verificação
 
 ```sh
-# hardware, Btrfs e firmware
+# hardware, disco e firmware
 lspci -k | grep -A3 -iE 'vga|network'
-findmnt -no FSTYPE,OPTIONS /             # btrfs, subvol=@
-btrfs subvolume list /                   # @ presente
+findmnt -no FSTYPE,OPTIONS /             # ext4, defaults,noatime (ou btrfs,subvol=@)
 brightnessctl info                       # Device amdgpu_bl1, 65535
 cat /sys/class/backlight/amdgpu_bl1/max_brightness
 

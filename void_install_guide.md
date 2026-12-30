@@ -12,7 +12,7 @@ Para o procedimento completo, no mesmo nível de detalhe de um `voidlinux-i3`,
 veja:
 
 - [`docs/install-from-scratch.md`](docs/install-from-scratch.md) — live USB,
-  particionamento NVMe + Btrfs com LUKS2 opcional (`install/disk-install.sh`),
+  particionamento NVMe + ext4 (Btrfs/LUKS2 opcionais) (`install/disk-install.sh`),
   chroot (`install/chroot-install.sh`), GRUB/dracut, primeiro boot, checklist.
 - [`docs/post-install.md`](docs/post-install.md) — Wi-Fi RTL8822CE, VPN,
   Bluetooth, PipeWire, energia/brilho/touchpad, Flatpak, ISO customizada,

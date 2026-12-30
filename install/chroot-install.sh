@@ -95,7 +95,11 @@ GRUB_CMDLINE_LINUX_DEFAULT="loglevel=4 quiet"
 GRUB_TIMEOUT=3
 EOF
 
-printf 'add_drivers+=" amdgpu btrfs "\n' > /mnt/etc/dracut.conf.d/10-drivers.conf
+if [ "$ROOT_FS" = btrfs ]; then
+    printf 'add_drivers+=" amdgpu btrfs "\n' > /mnt/etc/dracut.conf.d/10-drivers.conf
+else
+    printf 'add_drivers+=" amdgpu "\n' > /mnt/etc/dracut.conf.d/10-drivers.conf
+fi
 
 log "entrando no chroot para passwd/usuário/xbps-reconfigure"
 chroot /mnt /bin/sh -c '

@@ -1,9 +1,10 @@
 #!/bin/sh
 # =============================================================================
-# crypt-install.sh -- atalho compatível: NVMe + Btrfs + LUKS2 (ENCRYPT=1)
+# crypt-install.sh -- atalho: NVMe + LUKS2 (ENCRYPT=1, FS padrão = ext4)
 # =============================================================================
 # Equivale a: ENCRYPT=1 sh install/disk-install.sh
 # Para instalar sem criptografia (padrão) use install/disk-install.sh.
+# Para Btrfs + LUKS2: DEVICE=/dev/nvme0n1 FS=btrfs ENCRYPT=1 sh install/disk-install.sh
 # =============================================================================
 set -eu
 
