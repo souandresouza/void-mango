@@ -150,7 +150,12 @@ O `deploy.sh` copia arquivos (sem symlinks). Sentido padrão: repo → `~/.confi
 ./deploy.sh --dry-run    # mostra o que mudaria, sem alterar nada
 ./deploy.sh --generate   # regenera as cores a partir do wallpaper atual
 ./deploy.sh --prune      # remove em ~/.config arquivos que saíram do repo
+./audit.sh               # avisa o que em ~/.config ainda não está no backup
 ```
+
+O `audit.sh` lê `TARGETS` diretamente do `deploy.sh` e só informa: não copia nem
+altera nada. Use `--all` para incluir os itens ignorados por padrão (runtime/cache)
+ou `AUDIT_IGNORE="nome1 nome2"` para silenciar entradas locais.
 
 Para capturar mudanças feitas direto em `~/.config`:
 

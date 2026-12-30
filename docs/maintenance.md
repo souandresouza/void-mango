@@ -90,7 +90,13 @@ sudo sh setup-void.sh --help                # opções fino-a-fino
 ./deploy.sh --generate    # + regenera cores a partir do wallpaper
 ./deploy.sh --pull        # ~/.config -> repo (para commitar mudanças)
 ./deploy.sh --prune       # remove em ~/.config o que saiu do repo
+./audit.sh                # avisa o que em ~/.config não está em TARGETS
 ```
+
+O `audit.sh` compara o topo de `~/.config` com o `TARGETS` de `deploy.sh` (lido
+diretamente, sem duplicar a lista) e apenas relata o que ainda não está no backup;
+não copia nada. Ignora runtime/cache conhecidos (`--all` mostra tudo,
+`AUDIT_IGNORE="nome1 nome2"` silencia outros).
 
 Backups: `~/.cache/void-mango/backups/<timestamp>/`. Os arquivos gerados de
 cor e `mango/monitor.toml` não são versionados (vêm de `defaults/`).
