@@ -113,6 +113,7 @@ fi
 
 # Escreve em arquivo temporário no mesmo diretório e substitui por mv atômico:
 # se a geração falhar, o monitor.toml anterior permanece intacto (nunca vazio).
+mkdir -p -- "$(dirname -- "$MONITOR_CONF")"
 tmp="$(mktemp "${MONITOR_CONF}.tmp.XXXXXX")"
 cleanup() { rm -f -- "$tmp" 2>/dev/null || true; }
 trap cleanup EXIT
