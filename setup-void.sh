@@ -19,6 +19,105 @@ log()  { printf '[void] %s\n' "$*"; }
 warn() { printf '[void] AVISO: %s\n' "$*" >&2; }
 die()  { printf '[void] ERRO: %s\n' "$*" >&2; exit 1; }
 
+# Espera o runsvdir criar o pipe de supervise de um serviço (leva ~5s).
+wait_for_supervisor() {
+    wait_svc="$1"
+    wait_tries=0
+    until [ -p "/var/service/$wait_svc/supervise/ok" ]; do
+        wait_tries=$((wait_tries + 1))
+        [ "$wait_tries" -gt 30 ] && return 1
+        sleep 0.5
+    done
+}
+
+# Confirma que o socket do barramento de sistema existe (não basta "sv up").
+wait_for_dbus_socket() {
+    dbus_tries=0
+    until [ -S /run/dbus/system_bus_socket ]; do
+        dbus_tries=$((dbus_tries + 1))
+        [ "$dbus_tries" -gt 20 ] && return 1
+        sleep 0.5
+    done
+}
+
+# Descobre o comando de sessão do mangowc no .desktop enviado pelo pacote.
+# Fallback: "mango", para não quebrar instalações sem arquivo de sessão.
+resolve_mango_command() {
+    MANGO_CMD="mango"
+    if command -v xbps-query >/dev/null 2>&1; then
+        mango_session="$(xbps-query -f mangowc 2>/dev/null | grep -m1 -o '/[^ ]*/wayland-sessions/[^ ]*\.desktop' || true)"
+        if [ -n "$mango_session" ] && [ -r "$mango_session" ]; then
+            mango_exec="$(awk -F= '/^Exec=/ { sub(/^Exec=/, ""); print; exit }' "$mango_session")"
+            case "$mango_exec" in
+                ""|*\"*|*\'*|*\\*|*%*)
+                    warn "Exec= inválido em $mango_session; usando 'mango'"
+                    ;;
+                *)
+                    MANGO_CMD="$mango_exec"
+                    log "comando de sessão do mangowc: $MANGO_CMD"
+                    ;;
+            esac
+        fi
+    fi
+}
+
+# Outros display managers além do SDDM (que este setup remove automaticamente).
+detect_other_display_manager() {
+    OTHER_DM=""
+    for other in gdm lightdm lxdm slim ly xdm; do
+        if [ -e "/var/service/$other" ]; then
+            OTHER_DM="$other"
+            return 0
+        fi
+    done
+}
+
+# Habilita greetd mantendo-o parado neste boot: cria /etc/sv/greetd/down antes
+# de linkar, espera o supervisor e remove o arquivo. Evita o erro
+# "couldn't create a backend" ao logar antes do reboot.
+enable_greetd() {
+    greetd_down="/etc/sv/greetd/down"
+    if [ -e /var/service/greetd ]; then
+        enable_svc greetd
+        rm -f "$greetd_down"   # limpa um "down" leftover de execução anterior
+        return 0
+    fi
+    if [ ! -d /etc/sv/greetd ]; then
+        warn "/etc/sv/greetd não existe — instale o pacote greetd"
+        return 1
+    fi
+    : > "$greetd_down"
+    if ! enable_svc greetd; then
+        rm -f "$greetd_down"
+        return 1
+    fi
+    if ! wait_for_supervisor greetd; then
+        rm -f /var/service/greetd "$greetd_down"
+        warn "runit não detectou greetd a tempo; link desfeito — rode o setup novamente"
+        return 1
+    fi
+    rm -f "$greetd_down"
+    log "greetd habilitado e mantido parado até o reboot"
+}
+
+# Define Firefox como navegador padrão do usuário alvo (via xdg-mime).
+set_default_browser() {
+    if [ ! -f /usr/share/applications/firefox.desktop ] || ! command -v xdg-mime >/dev/null 2>&1; then
+        warn "firefox.desktop ou xdg-mime ausente; navegador padrão não alterado"
+        return 0
+    fi
+    # shellcheck disable=SC2016  # $tipo é expandido dentro do shell do usuário
+    if su -s /bin/sh "$USER_NAME" -c '
+        for tipo in application/xhtml+xml text/html x-scheme-handler/http x-scheme-handler/https; do
+            xdg-mime default firefox.desktop "$tipo"
+        done
+    ' >/dev/null 2>&1; then
+        log "Firefox definido como navegador padrão de $USER_NAME"
+    else
+        warn "não foi possível definir o Firefox como padrão de $USER_NAME (configure na sessão)"
+    fi
+}
+
 ASSUME_YES=0
 USER_NAME="${SUDO_USER:-}"
 ELOGIND="ask"
@@ -106,6 +205,10 @@ disable_svc() {
 # ---------------------------------------------------------------- seat/session
 # Padrão deste setup: elogind.
 enable_svc dbus
+if ! wait_for_supervisor dbus || ! sv -w 10 up dbus >/dev/null 2>&1 || ! wait_for_dbus_socket; then
+    die "o serviço dbus não subiu ou /run/dbus/system_bus_socket não apareceu; verifique: sudo sv status dbus"
+fi
+log "barramento de sistema D-Bus ativo"
 if want "$ELOGIND" "Habilitar elogind (recomendado)?" yes; then
     enable_svc elogind
     log "elogind habilitado (XDG_RUNTIME_DIR e power management automáticos)"
@@ -123,24 +226,48 @@ if [ -L /var/service/zramen ] && [ ! -f /etc/sv/zramen/conf ]; then
 fi
 
 if want "$GREETD" "Habilitar greetd + tuigreet (login Wayland/TUI)?" yes; then
-    if [ -L /var/service/sddm ]; then
-        rm -f /var/service/sddm && log "SDDM desabilitado (conflita com greetd)"
-    fi
-    disable_svc agetty-tty1
-    mkdir -p /etc/sv/agetty-tty1 /etc/greetd
-    : > /etc/sv/agetty-tty1/down   # evita que agetty retome o VT 1
-    cat > /etc/greetd/config.toml <<'EOF'
+    detect_other_display_manager
+    resolve_mango_command
+    if [ -n "$OTHER_DM" ]; then
+        warn "$OTHER_DM está habilitado e disputa o seat; greetd não foi configurado."
+        warn "Desabilite com: sudo rm -f /var/service/$OTHER_DM  e rode este setup novamente."
+    else
+        if [ -L /var/service/sddm ]; then
+            rm -f /var/service/sddm && log "SDDM desabilitado (conflita com greetd)"
+        fi
+        disable_svc agetty-tty1
+        mkdir -p /etc/sv/agetty-tty1 /etc/greetd
+        : > /etc/sv/agetty-tty1/down   # evita que agetty retome o VT 1
+        if [ -f /etc/greetd/config.toml ] && [ ! -e /etc/greetd/config.toml.orig ]; then
+            cp -p /etc/greetd/config.toml /etc/greetd/config.toml.orig
+            log "backup salvo em /etc/greetd/config.toml.orig"
+        fi
+        greetd_tmp="$(mktemp)"
+        cat > "$greetd_tmp" <<EOF
 [terminal]
 vt = 1
 
 [default_session]
-command = "tuigreet --time --remember --cmd 'dbus-run-session -- mango'"
+command = "tuigreet --time --remember --cmd 'dbus-run-session -- $MANGO_CMD'"
 user = "_greeter"
 EOF
-    enable_svc greetd
-    log "greetd + tuigreet configurados (VT 1); reinicie para entrar no login"
+        if cmp -s "$greetd_tmp" /etc/greetd/config.toml; then
+            log "/etc/greetd/config.toml já está atualizado"
+        else
+            install -m 644 "$greetd_tmp" /etc/greetd/config.toml
+            log "/etc/greetd/config.toml escrito"
+        fi
+        rm -f "$greetd_tmp"
+        enable_greetd || warn "greetd não foi habilitado nesta execução"
+        log "greetd + tuigreet configurados (VT 1); reinicie para entrar no login"
+    fi
 else
     log "greetd não habilitado (inicie o mango no tty com: dbus-run-session -- mango)"
+fi
+
+# Navegador padrão (só se o Firefox estiver instalado).
+if command -v xdg-mime >/dev/null 2>&1 && [ -f /usr/share/applications/firefox.desktop ]; then
+    set_default_browser
 fi
 
 # ---------------------------------------------------------------- grupos

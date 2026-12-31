@@ -28,7 +28,8 @@
 # setup-void.sh --help depois.
 # =============================================================================
 
-set -euo pipefail
+set -Eeuo pipefail
+trap 'printf "[void] ERRO: linha %d falhou (código %d)\n" "$LINENO" "$?" >&2' ERR
 
 log() { printf '[void] %s\n' "$*"; }
 err() { printf '[void] ERRO: %s\n' "$*" >&2; exit 1; }

@@ -34,7 +34,8 @@
 #   sudo ./maintain.sh update
 # =============================================================================
 
-set -euo pipefail
+set -Eeuo pipefail
+trap 'printf "[manter] ERRO: linha %d falhou (código %d)\n" "$LINENO" "$?" >&2' ERR
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PACKAGES_DIR="$REPO_DIR/packages"
@@ -177,6 +178,20 @@ cmd_install() {
 
     log "categorias: ${cats[*]} ($count pacotes)"
     confirm "Instalar estes pacotes?" || { log "instalação cancelada"; return 0; }
+
+    # Sincroniza o índice e valida TODOS os pacotes antes de alterar o sistema,
+    # para não instalar metade da lista e falhar no meio por um nome inválido.
+    log "sincronizando índice XBPS e validando pacotes..."
+    xbps-install -S
+    local -a unavailable=()
+    local pkg
+    while IFS= read -r pkg; do
+        [[ -n "$pkg" ]] || continue
+        xbps-query -R "$pkg" >/dev/null 2>&1 || unavailable+=("$pkg")
+    done <<< "$all_pkgs"
+    if ((${#unavailable[@]})); then
+        err "pacotes não encontrados nos repositórios XBPS: ${unavailable[*]}"
+    fi
 
     # No Void, 'tesseract' é um jogo que conflita com o binário do tesseract-ocr.
     if grep -qx 'tesseract-ocr' <<< "$all_pkgs" \

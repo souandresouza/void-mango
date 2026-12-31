@@ -53,14 +53,34 @@ pgrep -a dbus-daemon
 
 A causa é a sessão ter sido iniciada sem `dbus-run-session` (por exemplo,
 `mango` digitado direto no tty, ou `/etc/greetd/config.toml` sem o prefixo).
+Confira também `echo "$XDG_RUNTIME_DIR"` e `loginctl` (elogind ativo).
 Rode `sudo ~/.config/scripts/setup-root-void.sh`, que reescreve
-`/etc/greetd/config.toml` com `tuigreet --time --remember --cmd 'dbus-run-session -- mango'`.
+`/etc/greetd/config.toml` com
+`tuigreet --time --remember --cmd 'dbus-run-session -- <Exec= do mangowc>'`.
 Depois reinicie — todos os apps precisam nascer no mesmo bus.
+O `exec_once` do Mango também roda
+`dbus-update-activation-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP` para
+que portais e apps ativados via D-Bus recebam as variáveis da sessão.
+
+**MangoWM fecha ao logar com "couldn't create a backend".**
+Acontece quando se loga antes de reiniciar após habilitar `dbus`/`greetd` pela
+primeira vez. O `setup-void.sh` mantém o `greetd` com `/etc/sv/greetd/down`
+até o próximo boot justamente para evitar isso; reinicie com `sudo reboot` e
+tente de novo.
 
 **Tela de login não aparece / greetd não sobe.**
-Confira `sudo sv status greetd` e se `agetty-tty1` ou `sddm` ainda estão
-habilitados em `/var/service/` (disputam VT/seat). O `vt = 1` do
-`/etc/greetd/config.toml` exige `agetty-tty1` desabilitado.
+Confira `sudo sv status greetd` e se `agetty-tty1`, `sddm`, `gdm`, `lightdm`
+ou outro display manager ainda estão habilitados em `/var/service/`
+(disputam VT/seat). O `vt = 1` do `/etc/greetd/config.toml` exige
+`agetty-tty1` desabilitado; o `setup-void.sh` remove `sddm` automaticamente
+e avisa sobre os demais.
+
+**Login gráfico travou e não consigo nem trocar de console.**
+No `tuigreet`, pressione `F2` para editar o comando da sessão, troque por
+`bash` e entre normalmente. Já dentro do shell da sessão, desabilite o greetd
+com `sudo rm -f /var/service/greetd` e reinicie para voltar ao console de
+texto. Para desfazer a configuração do greetd feita pelo setup, restaure o
+backup: `sudo cp /etc/greetd/config.toml.orig /etc/greetd/config.toml`.
 
 **Usando autologin no TTY (alternativa pessoal, fora do padrão do repo).**
 O autologin precisa estar restrito à `tty1` (condicione `GETTY_ARGS` a
@@ -120,7 +140,13 @@ O seletor vem do `xdg-desktop-portal-gtk`; a captura, do
 
 **Atalho do navegador não abre.**
 O `SUPER+B` chama `firefox`. Instale com `sudo xbps-install -S firefox` ou
-ajuste o bind em `~/.config/mango/bind.toml`.
+ajuste o bind em `~/.config/mango/bind.toml`. Para restaurar o Firefox como
+padrão do sistema: `xdg-mime default firefox.desktop x-scheme-handler/https`.
+
+**Flatpak pede senha e não aparece prompt gráfico.**
+Sem um agente de autenticação polkit visível, prefira instalação por usuário
+(`flatpak remote-add --user ...` e `flatpak install --user ...`), que não
+exige autorização do sistema.
 
 ## Diagnóstico rápido
 

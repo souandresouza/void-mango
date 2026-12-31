@@ -103,11 +103,19 @@ cada etapa individualmente, use `setup-void.sh --help`. Não copia arquivos para
 
 ## O que o instalador configura
 
-- Instala os pacotes do nível obrigatório (`base`, `hardware`, `desktop`,
-  `audio`) — ou todos com `--extras` — com a função reutilizável
-  `install_packages()` em `maintain.sh`.
+- Sincroniza o índice XBPS e valida **todos** os pacotes das listas escolhidas
+  antes de instalar qualquer um, reportando nomes ausentes dos repositórios;
+  instala o nível obrigatório (`base`, `hardware`, `desktop`, `audio`) — ou
+  todos com `--extras` — via `install_packages()` em `maintain.sh`.
 - Habilita serviços runit: `dbus`, **elogind**, `NetworkManager`, `bluetoothd`,
-  `cronie`, `tlp`, `zramen`, `iptables` e `greetd` (login TUI com `tuigreet`).
+  `cronie`, `tlp`, `zramen`, `iptables` e `greetd` (login TUI com `tuigreet`),
+  verificando o socket `/run/dbus/system_bus_socket` antes de seguir.
+- Configura o `greetd` lendo o `Exec=` do arquivo de sessão do `mangowc`
+  (fallback: `mango`), preserva o original em
+  `/etc/greetd/config.toml.orig`, detecta outros display managers e mantém o
+  `greetd` parado até o reboot (evita o erro `"couldn't create a backend"`).
+- Define o Firefox como navegador padrão do usuário via `xdg-mime` (quando
+  instalado).
 - Ajusta grupos do usuário (`wheel`, `audio`, `video`, `input`, `network`,
   `storage`, etc.) e habilita `sudo` para `wheel` se necessário.
 - Configura PipeWire + WirePlumber + interface PulseAudio.
@@ -311,14 +319,24 @@ sessão com:
 vt = 1
 
 [default_session]
-command = "tuigreet --time --remember --cmd 'dbus-run-session -- mango'"
+command = "tuigreet --time --remember --cmd 'dbus-run-session -- <Exec= do mangowc>'"
 user = "_greeter"
 ```
+
+O comando entre `<...>` é resolvido a partir do `.desktop` de sessão enviado
+pelo pacote `mangowc` (com fallback para `mango`). O `setup-void.sh` também
+guarda uma cópia do arquivo original em `/etc/greetd/config.toml.orig`, mantém
+o `greetd` com `down` até o próximo boot (evita `"couldn't create a backend"`)
+e avisa se outro display manager (`gdm`, `lightdm`, etc.) estiver habilitado.
 
 `dbus-run-session` é obrigatório: o serviço `dbus` fornece só o barramento de
 sistema, e sem o barramento de sessão o mako, os portais, o polkit e o Thunar
 não enxergam pendrives. O `setup-void.sh` (e `~/.config/scripts/setup-root-void.sh`)
 também desabilita `agetty-tty1` e um eventual `sddm` para não disputar o VT.
+No `exec_once` de `.config/mango/config.toml`,
+`dbus-update-activation-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP`
+exporta as variáveis da sessão para o barramento, ajudando portais e apps
+Flatpak.
 
 ### Alternativa pessoal (autologin no TTY, sem greeter)
 
