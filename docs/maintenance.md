@@ -78,8 +78,8 @@ Não habilite `sddm` ou `agetty-tty1` junto com `greetd`: disputam o VT 1.
 Para reexecutar a configuração do sistema (idempotente):
 
 ```sh
-sudo sh setup-void.sh --yes                 # padrões
-sudo sh setup-void.sh --help                # opções fino-a-fino
+sudo bash setup-void.sh --yes               # padrões
+sudo bash setup-void.sh --help              # opções fino-a-fino
 ```
 
 ## 5) Dotfiles e tema

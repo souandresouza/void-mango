@@ -1,11 +1,11 @@
-#!/bin/sh
+#!/usr/bin/env bash
 # setup-void.sh — pós-instalação do Void Linux (runit + MangoWC)
-# Rode como root:  sudo sh setup-void.sh [opções]
+# Rode como root:  sudo bash setup-void.sh [opções]
 # Idempotente: pode rodar quantas vezes quiser.
 #
 # Uso:
-#   sudo sh setup-void.sh [--yes] [--user USUARIO] [--no-elogind]
-#                         [--no-greetd] [--no-multilib] [--mkinitcpio]
+#   sudo bash setup-void.sh [--yes] [--user USUARIO] [--no-elogind]
+#                           [--no-greetd] [--no-multilib] [--mkinitcpio]
 #
 # Os pacotes são instalados separadamente por packages/*.txt via
 # ./maintain.sh install (ou ./install.sh, que orquestra tudo).
@@ -13,7 +13,8 @@
 # Sem opções, as perguntas usam os padrões deste setup; --yes aceita os
 # padrões sem perguntar e também é usado quando a entrada não é interativa.
 
-set -eu
+set -Eeu
+trap 'printf "[void] ERRO: linha %d falhou (código %d)\n" "$LINENO" "$?" >&2' ERR
 
 log()  { printf '[void] %s\n' "$*"; }
 warn() { printf '[void] AVISO: %s\n' "$*" >&2; }

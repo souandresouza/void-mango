@@ -31,8 +31,9 @@
 set -Eeuo pipefail
 trap 'printf "[void] ERRO: linha %d falhou (código %d)\n" "$LINENO" "$?" >&2' ERR
 
-log() { printf '[void] %s\n' "$*"; }
-err() { printf '[void] ERRO: %s\n' "$*" >&2; exit 1; }
+log()  { printf '[void] %s\n' "$*"; }
+warn() { printf '[void] AVISO: %s\n' "$*" >&2; }
+err()  { printf '[void] ERRO: %s\n' "$*" >&2; exit 1; }
 
 usage() {
     sed -n '2,28p' "${BASH_SOURCE[0]}" | sed 's/^#//'
@@ -74,6 +75,21 @@ if [[ -z "$USER_NAME" || "$USER_NAME" == "root" ]]; then
 fi
 [[ -n "$USER_NAME" ]] || err "usuário não detectado; passe: sudo ./install.sh --user seuuser"
 id "$USER_NAME" >/dev/null 2>&1 || err "usuário '$USER_NAME' não existe"
+
+# Pré-flight: outro display manager impede o setup-void.sh de configurar o
+# greetd. Avisa ANTES de instalar pacotes, sem abortar (o SDDM é removido
+# automaticamente pelo setup e não entra nesta lista).
+OTHER_DM=""
+for dm in gdm lightdm lxdm slim ly xdm; do
+    if [[ -e "/var/service/$dm" ]]; then
+        OTHER_DM="$dm"
+        break
+    fi
+done
+if [[ -n "$OTHER_DM" ]]; then
+    warn "'$OTHER_DM' está habilitado e disputa o seat; o greetd não será configurado."
+    warn "Para usar greetd: sudo rm -f /var/service/$OTHER_DM  e rode install.sh de novo."
+fi
 
 if [[ "$YES" -eq 0 ]]; then
     printf '[void] Instalar void-mango para %s com os padrões? [S/n] ' "$USER_NAME"
