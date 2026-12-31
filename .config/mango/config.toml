@@ -152,13 +152,7 @@ exec_once = [
 # ~/.config/scripts/wifi-best-autostart.sh — removido: causava desconexões/reconexões no Wi-Fi
 
 # Sub-configs
-source = [
-    "./env.toml",
-    "./monitor.toml",
-    "./bind.toml",
-    "./rule.toml",
-    "./theme.toml",
-]
+source = ["./env.toml", "./monitor.toml", "./bind.toml", "./rule.toml", "./theme.toml",]
 
 # Variáveis de ambiente ficam em env.toml (sourced acima).
 
