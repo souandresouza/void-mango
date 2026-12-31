@@ -198,10 +198,10 @@ cmd_missing() {
     resolve_categories cats "$@"
 
     local -A installed=()
-    local entry name
+    local entry name pkgver
     while IFS= read -r entry; do
-        name="${entry#ii }"
-        name="${name%-*}"
+        read -r _ pkgver _ <<< "$entry"
+        name="${pkgver%-*}"
         [[ -n "$name" ]] && installed["$name"]=1
     done < <(xbps-query -l)
 

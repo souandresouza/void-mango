@@ -6,6 +6,7 @@ bash-completion
 bc
 btrfs-progs
 cronie
+curl
 dbus
 device-mapper
 diffutils

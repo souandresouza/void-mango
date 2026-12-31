@@ -45,5 +45,6 @@ wtype
 xdg-desktop-portal
 xdg-desktop-portal-gtk
 xdg-desktop-portal-wlr
+xorg-server-xwayland
 zbar
 zenity
