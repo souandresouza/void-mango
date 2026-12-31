@@ -30,7 +30,7 @@ scripts ou só usar como inspiração.
 
 ## Captura
 
-![Mangowm com Waybar](screenshots/mango-waybar.png)
+![Desktop MangoWC (Waybar/tty-clock)](screenshots/mango-desktop.png)
 
 ## Restauração (máquina nova ou formatada)
 
