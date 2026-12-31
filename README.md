@@ -30,7 +30,9 @@ scripts ou só usar como inspiração.
 
 ## Captura
 
-![Desktop MangoWC (Waybar/tty-clock)](screenshots/mango-desktop.png)
+![Desktop no MangoWC com Waybar e tty-clock](screenshots/mango-desktop.png)
+
+*Sessão Wayland no Void Linux com MangoWC, Waybar e utilitários de terminal.*
 
 ## Restauração (máquina nova ou formatada)
 
