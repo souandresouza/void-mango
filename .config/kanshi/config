@@ -1,0 +1,19 @@
+# kanshi — perfis de monitor (hotplug) para MangoWC/wlroots.
+# Aplica automaticamente quando os monitores conectados mudam.
+# Após aplicar, persiste o layout no monitor.toml do Mango e recarrega o Mango.
+#
+# Recarregar após editar: pkill -HUP kanshi  (ou reiniciar o kanshi)
+# IMPORTANTE: perfis mais específicos primeiro (o primeiro que casar é aplicado).
+
+# Notebook + monitor/TV externo (qualquer um): externo à direita do eDP-1, modo nativo/preferred.
+profile docked {
+	output eDP-1 enable mode preferred position 0,0 scale 1
+	output "*" enable mode preferred position 1366,0 scale 1
+	exec /home/andre/.config/scripts/monitor-apply.sh
+}
+
+# Só o notebook (sem externo)
+profile mobile {
+	output eDP-1 enable mode preferred position 0,0 scale 1
+	exec /home/andre/.config/scripts/monitor-apply.sh
+}

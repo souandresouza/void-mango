@@ -38,19 +38,23 @@ command -v wlr-randr >/dev/null 2>&1 || {
 
 rules="$(
     wlr-randr 2>/dev/null | awk '
-        function best_for_output(    i, bw, bh, br, pw, ph) {
-            # Escolhe a melhor taxa para a resolução preferida (ou atual).
-            bw=""; bh=""; br=""; pw=""; ph=""
+        function best_for_output(    i, bw, bh, br, pw, ph, cw, ch) {
+            # Prioridade: resolução "preferred" da saída (a nativa/segura que ela
+            # anuncia — TVs/HDMI costumam marcar o modo sem overscan), senão a
+            # resolução atual, senão maior Hz absoluto. Dentro da resolução
+            # escolhida, usa a maior taxa de atualização disponível.
+            bw=""; bh=""; br=""; pw=""; ph=""; cw=""; ch=""
             for (i = 1; i <= nmode; i++) {
                 if (mpref[i] == 1) { pw = mw[i]; ph = mh[i]; break }
             }
             if (pw == "") {
                 for (i = 1; i <= nmode; i++) {
-                    if (mcur[i] == 1) { pw = mw[i]; ph = mh[i]; break }
+                    if (mcur[i] == 1) { cw = mw[i]; ch = mh[i]; break }
                 }
             }
             for (i = 1; i <= nmode; i++) {
                 if (pw != "" && (mw[i] != pw || mh[i] != ph)) continue
+                if (pw == "" && cw != "" && (mw[i] != cw || mh[i] != ch)) continue
                 if (br == "" || mr[i] + 0 > br + 0) { bw = mw[i]; bh = mh[i]; br = mr[i] }
             }
             # fallback: maior Hz absoluto
