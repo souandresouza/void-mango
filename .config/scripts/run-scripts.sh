@@ -27,6 +27,7 @@ wallpaper_do_swaybg() {
 
 WALLPAPER="${1:-$(wallpaper_do_swaybg)}"
 WALLPAPER="${WALLPAPER:-$HOME/.cache/current_wallpaper.png}"
+export WALLPAPER
 
 if [[ ! -f "$WALLPAPER" ]]; then
     echo "run-scripts: wallpaper não encontrado: $WALLPAPER" >&2

@@ -1,7 +1,6 @@
 ignore-empty-password
 font=Ubuntu
 
-image=/home/andre/.cache/current_wallpaper.png
 scaling=fill
 
 indicator-radius=100
